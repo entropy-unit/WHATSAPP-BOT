@@ -10,6 +10,7 @@ import { paint } from "./ui.js";
 
 const logger = P({ level: process.env.LOG_LEVEL || "silent" });
 const AUTH_DIR = ".auth";
+const INSTAGRAM_URL = "https://instagram.com/cyberix.code";
 
 async function resetInvalidSession() {
   const authPath = path.resolve(AUTH_DIR);
@@ -76,7 +77,6 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
   let reconnectTimer;
   let reconnecting = false;
 
-  // Load the saved session once. Existing linked sessions do not need a new login choice.
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const login = state.creds.registered ? { method: "existing" } : await chooseLoginMethod();
   if (login.method === "existing") {
@@ -87,7 +87,6 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
     if (stopped || reconnecting) return;
     reconnecting = true;
     try {
-      // License is checked before every new WhatsApp socket is created.
       await verifyLicense(credentials);
       const { version } = await fetchLatestBaileysVersion();
       socket = makeWASocket({
@@ -114,11 +113,16 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
           qrcode.generate(qr, { small: true });
         }
         if (connection === "open") {
-          console.log(paint("green", "\n  ✅ WHATSAPP CONNECTED — SAGA-SAGI IS ONLINE!"));
-          console.log(paint("brightCyan", "  Hi, I\u0027m Sagi — the smart assistant for guidance and ideas."));
-          console.log(paint("white", "  I\u0027m connected to your WhatsApp. 🌀"));
-          console.log(paint("magenta", "  📸 Follow us: https://instagram.com/cyberix.code"));
-          console.log(paint("cyan", "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"));
+          console.log("");
+          console.log(paint("green", "  ╔════════════════════════════════════════════════════╗"));
+          console.log(paint("green", "  ║       ✅ WHATSAPP CONNECTED — SAGI IS ONLINE       ║"));
+          console.log(paint("green", "  ╚════════════════════════════════════════════════════╝"));
+          console.log(paint("brightCyan", "  Hi, I'm Sagi, the smart assistant for guidance and ideas."));
+          console.log(paint("white", "  I'm connected to your WhatsApp. 🌀"));
+          console.log(paint("yellow", "  Please type .help / .menu / .hi to see my full menu."));
+          console.log(paint("magenta", "  📸 Instagram watermark: @cyberix.code"));
+          console.log(paint("cyan", "  🔗 " + INSTAGRAM_URL));
+          console.log(paint("cyan", "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"));
         }
         if (connection === "close" && !stopped) {
           const code = lastDisconnect?.error?.output?.statusCode;
