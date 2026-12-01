@@ -66,6 +66,44 @@ Default license API: `https://sagi-whatsapp-bot.vercel.app/api/verify`.
 ### Owner bypass (server-side only)
 The verification API supports an Owner credential pair configured only in the Vercel project's server-side environment variables: `OWNER_PHONE` (digits only, with country code) and `OWNER_SERIAL`. The API checks this pair before looking up customer licenses. Do **not** add either value to this repository, `.env.example`, a Docker image, or a public client build. After setting or rotating these variables, redeploy the license API. The Owner still must enter the matching phone and serial at bot startup; all other users remain subject to normal license checks.
 
+## 🛠️ Troubleshooting: WhatsApp session rejected (Disconnect code 401)
+
+If the terminal shows **`Disconnect code: 401`**, **`Connection Failure`**, or **`WhatsApp rejected the saved login session`**, the saved login in `.auth/` is no longer accepted by WhatsApp. This is a local linked-device session problem; it does **not** mean your WhatsApp account or chats have been deleted.
+
+### What the user/client should do
+
+1. Let the bot stop. When this bot detects a 401 logged-out response, it automatically renames `.auth/` to a timestamped `.auth-backup-...` folder. It does not permanently delete that old folder.
+2. In Termux, open the bot folder and start it again:
+   ```bash
+   cd ~/WHATSAPP-BOT
+   npm start
+   ```
+   On Linux/macOS, run the same commands from the directory where the bot was installed.
+3. Since the old session is no longer valid, choose a fresh login method:
+   - **[1] QR Code:** On the phone that owns the WhatsApp account, open WhatsApp → **Linked devices** → **Link a device**, then scan the QR shown in the terminal.
+   - **[2] Pairing Code:** Open WhatsApp → **Linked devices** → **Link with phone number**, then enter the code shown in the terminal.
+4. Keep the terminal open until the terminal says **WHATSAPP CONNECTED**.
+
+### If it still does not connect
+
+- Confirm the phone has internet and WhatsApp is working normally.
+- Update the bot code and dependencies, then retry:
+  ```bash
+  cd ~/WHATSAPP-BOT
+  git pull origin main
+  npm install
+  npm start
+  ```
+- If the terminal reports that the old session could not be backed up, do not delete it blindly. Close the bot and rename `.auth` manually:
+  ```bash
+  cd ~/WHATSAPP-BOT
+  if [ -d ".auth" ]; then mv ".auth" ".auth-backup-$(date +%Y%m%d-%H%M%S)"; fi
+  npm start
+  ```
+- If the same 401 happens immediately after a fresh QR/pairing login, check that you linked the intended WhatsApp account and that the account has not removed the linked device. Try linking once more. Do not repeatedly scan an old QR or reuse an old pairing code.
+
+**Important:** A fresh QR/pairing login is required after a 401 logged-out session. The backup folder is only a safety copy and cannot be used to restore a session WhatsApp has rejected. Never share `.auth/` or any `.auth-backup-*/` folder; they contain private login credentials.
+
 ## Project structure
 ```
 WHATSAPP-BOT/
