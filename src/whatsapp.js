@@ -124,21 +124,32 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
           console.log(paint("cyan", "  🔗 " + INSTAGRAM_URL));
           console.log(paint("cyan", "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"));
           const welcomeMessage = [
-            "🌀 *SAGA-SAGI AI IS ONLINE!*",
+            "╭━━━〔 🌀 *SAGA-SAGI AI* 〕━━━╮",
+            "│ 💚 *SAGI IS ONLINE!*",
+            "╰━━━━━━━━━━━━━━━━━━━━━━╯",
             "",
-            "Hi, I'm Sagi, the smart assistant for guidance and ideas.",
+            "Hi, I'm Sagi — your smart assistant for guidance and ideas.",
             "I'm connected to your WhatsApp.",
             "",
-            "Please type .help / .menu / .hi to see my full menu.",
+            "✨ Type .help / .menu / .hi / .alive",
             "",
-            "📸 Instagram: @cyberix.code",
-            "🔗 " + INSTAGRAM_URL
+            "📸 *CYBERXCODE WATERMARK*",
+            "│ @cyberix.code",
+            "🔗 " + INSTAGRAM_URL,
+            "╰━━━━━━━━━━━━━━━━━━━━━━╯"
           ].join("\n");
           try {
             const selfJid = socket.user?.id;
             if (selfJid) {
-              await socket.sendMessage(selfJid, { text: welcomeMessage });
-              console.log(paint("green", "  ✉️ Online welcome message sent to your own WhatsApp chat."));
+              try {
+                const image = await fs.readFile(path.resolve("assets/sagi.jpg"));
+                if (image.length >= 500 * 1024) throw new Error("Sagi image must be under 500 KB");
+                await socket.sendMessage(selfJid, { image, caption: welcomeMessage });
+              } catch (imageError) {
+                console.error(paint("yellow", "  ⚠️ Sagi image unavailable; sending text welcome: " + imageError.message));
+                await socket.sendMessage(selfJid, { text: welcomeMessage });
+              }
+              console.log(paint("green", "  ✉️ Online welcome sent to your own WhatsApp chat."));
             } else {
               console.error(paint("yellow", "  ⚠️ Could not find your WhatsApp JID; self-message was not sent."));
             }
