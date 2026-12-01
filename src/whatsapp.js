@@ -14,7 +14,7 @@ async function resetInvalidSession() {
   const authPath = path.resolve(AUTH_DIR);
   const backupPath = path.resolve(`.auth-backup-${new Date().toISOString().replace(/[:.]/g, "-")}`);
 
-  console.error("\\n🛑 WhatsApp session is invalid (logged out).");
+  console.error("\n🛑 WhatsApp session is invalid (logged out).");
   console.error("📁 Session folder: " + authPath);
 
   try {
@@ -29,11 +29,11 @@ async function resetInvalidSession() {
     }
   }
 
-  console.error("\\n🔁 Restart the bot with: npm start");
+  console.error("\n🔁 Restart the bot with: npm start");
   console.error("Then choose [1] QR Code or [2] Pairing Code.");
   console.error("QR: WhatsApp > Linked devices > Link a device.");
   console.error("Pairing: WhatsApp > Linked devices > Link with phone number.");
-  console.error("\\n⏹️ Bot will now stop automatically. Your WhatsApp account and chats are not deleted.");
+  console.error("\n⏹️ Bot will now stop automatically. Your WhatsApp account and chats are not deleted.");
 }
 
 async function chooseLoginMethod() {
