@@ -17,7 +17,7 @@ const WATERMARK = "\n\n╭━━━〔 📸 *CYBERXCODE* 〕━━━╮\n│ @c
 const ASSET_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../assets");
 async function sendSagiCard(sock, chat, text, quoted) {
   try {
-    const image = await fs.readFile(path.join(ASSET_DIR, "sagi.png"));
+    const image = await fs.readFile(path.join(ASSET_DIR, "sagi.jpg"));
     if (image.length >= 500 * 1024) throw new Error("Sagi image must be under 500 KB");
     return await sock.sendMessage(chat, { image, caption: branded(text) }, quoted ? { quoted } : {});
   } catch (error) {
