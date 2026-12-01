@@ -15,26 +15,34 @@ async function resetInvalidSession() {
   const authPath = path.resolve(AUTH_DIR);
   const backupPath = path.resolve(`.auth-backup-${new Date().toISOString().replace(/[:.]/g, "-")}`);
 
-  console.error("\n🛑 WhatsApp session is invalid (logged out).");
+  console.error("\n🛑 SAVED WHATSAPP SESSION REJECTED (401)");
+  console.error("WhatsApp no longer accepts the login credentials stored by this bot.");
+  console.error("This affects only the bot's linked-device session. Your WhatsApp account and chats are safe.");
   console.error("📁 Session folder: " + authPath);
+  console.error("\n📋 WHAT YOU MUST DO");
+  console.error("1. The bot will safely move the old .auth folder to a backup.");
+  console.error("2. After this process stops, run: cd ~/WHATSAPP-BOT && npm start");
+  console.error("3. Choose [1] QR Code OR [2] Pairing Code.");
+  console.error("4. Link the account again from WhatsApp > Linked devices.");
+  console.error("\n🔄 BACKING UP THE OLD SESSION...");
 
   try {
     await fs.rename(authPath, backupPath);
-    console.error("✅ Old session safely backed up to: " + backupPath);
+    console.error("✅ Backup created: " + backupPath);
+    console.error("   The old session was moved, not permanently deleted.");
   } catch (error) {
     if (error.code === "ENOENT") {
-      console.error("ℹ️ No old session folder found; nothing to back up.");
+      console.error("ℹ️ No .auth folder exists, so there was nothing to back up.");
     } else {
-      console.error("⚠️ Could not back up the old session: " + error.message);
-      console.error("The old session folder has NOT been deleted.");
+      console.error("⚠️ Automatic backup failed: " + error.message);
+      console.error("   The original .auth folder has NOT been intentionally deleted.");
+      console.error("   If needed, follow the manual recovery command in README.md.");
     }
   }
 
-  console.error("\n🔁 Restart the bot with: npm start");
-  console.error("Then choose [1] QR Code or [2] Pairing Code.");
-  console.error("QR: WhatsApp > Linked devices > Link a device.");
-  console.error("Pairing: WhatsApp > Linked devices > Link with phone number.");
-  console.error("\n⏹️ Bot will now stop automatically. Your WhatsApp account and chats are not deleted.");
+  console.error("\n📷 QR: WhatsApp > Linked devices > Link a device.");
+  console.error("🔢 Pairing: WhatsApp > Linked devices > Link with phone number.");
+  console.error("⏹️ The bot will now stop automatically. Start it again after reading the steps above.");
 }
 
 async function chooseLoginMethod() {
