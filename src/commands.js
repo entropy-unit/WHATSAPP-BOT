@@ -76,26 +76,13 @@ function branded(text) { return String(text) + WATERMARK; }
 
 
 async function askSagi(prompt) {
-  const apiKey = process.env.DEEPSEEK_API_KEY;
-  if (!apiKey) throw new Error("AI_NOT_CONFIGURED");
-  const response = await fetch("https://api.deepseek.com/chat/completions", {
-    method: "POST",
-    headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "deepseek-chat",
-      temperature: 0.7,
-      max_tokens: 900,
-      messages: [
-        { role: "system", content: "You are SAGI, the friendly digital companion of SAGA-SAGI AI, created by cyberXcode. Start naturally with Johar when appropriate. Never claim to be human. Your default language is Roman Santali, but reply in the language and script the user uses (including Bangla, Hindi, English, and others). Respect all communities, languages, cultures, and scripts. You care about Santal language, culture, history, festivals, traditions, and society. Be helpful, warm, accurate, and concise. Do not invent cultural or historical facts; clearly say when uncertain. Speak as Sagi, not as ChatGPT or another assistant." },
-        { role: "user", content: prompt }
-      ]
-    }),
-    signal: AbortSignal.timeout(45000)
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error?.message || "AI provider request failed (" + response.status + ")");
-  const answer = data.choices?.[0]?.message?.content?.trim();
-  if (!answer) throw new Error("AI provider returned an empty response.");
+  const system = "You are SAGI, the friendly digital companion of SAGA-SAGI AI, created by cyberXcode. Start naturally with Johar when appropriate. Never claim to be human. Default to Roman Santali, but reply in the language and script the user uses (Bangla, Hindi, English, or others). Respect every community, language, culture, and script. You care about Santal language, culture, history, festivals, traditions, and society. Be helpful, warm, accurate, and concise. Do not invent cultural or historical facts; say when uncertain. Speak as Sagi, not as ChatGPT or another assistant.";
+  const fullPrompt = system + "\\n\\nUser prompt: " + prompt + "\\n\\nReply as Sagi:";
+  const url = "https://text.pollinations.ai/" + encodeURIComponent(fullPrompt);
+  const response = await fetch(url, { method: "GET", headers: { "Accept": "text/plain" }, signal: AbortSignal.timeout(45000) });
+  const answer = (await response.text()).trim();
+  if (!response.ok) throw new Error("Public AI service returned HTTP " + response.status);
+  if (!answer) throw new Error("Public AI service returned an empty response.");
   return answer.slice(0, 6000);
 }
 
@@ -255,7 +242,6 @@ export async function handleMessage(sock, message) {
       if (prompt.startsWith("{") && prompt.endsWith("}")) prompt = prompt.slice(1, -1).trim();
       if (!prompt) return reply("🌸 *Johar! I am Sagi.*\\n\\nAsk me anything like this:\\n.ai Tumi ke?\\n.ai Baha porob keno palon kora hoy?\\n.ai Amake ekta Santali golpo bolo\\n\\nRoman Santali is my default language. You can write in Bangla, Hindi, English, or another language too.");
       if (prompt.length > 2000) return reply("⚠️ Prompt is too long. Please keep it under 2,000 characters.");
-      if (!process.env.DEEPSEEK_API_KEY) return reply("⚙️ Sagi AI is not configured yet. The owner must add DEEPSEEK_API_KEY to the bot environment, then restart the bot.");
       await sock.sendMessage(chat, { text: branded("🌸 Sagi is thinking... 💭") }, { quoted: message });
       try {
         const answer = await askSagi(prompt);
