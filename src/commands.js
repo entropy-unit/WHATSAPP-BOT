@@ -1,4 +1,7 @@
 import os from "node:os";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const startedAt = Date.now();
 const owners = (process.env.BOT_OWNER_NUMBERS || "").split(",").map(v => v.replace(/\D/g, "")).filter(Boolean);
@@ -10,7 +13,18 @@ function duration(ms) {
   const s = Math.floor(ms / 1000);
   return [Math.floor(s / 86400) + "d", Math.floor(s % 86400 / 3600) + "h", Math.floor(s % 3600 / 60) + "m", s % 60 + "s"].join(" ");
 }
-const WATERMARK = "\n\n📸 Follow us: https://instagram.com/cyberix.code";
+const WATERMARK = "\n\n╭━━━〔 📸 *CYBERXCODE* 〕━━━╮\n│ @cyberix.code\n│ https://instagram.com/cyberix.code\n╰━━━━━━━━━━━━━━━━━━━━━━╯";
+const ASSET_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../assets");
+async function sendSagiCard(sock, chat, text, quoted) {
+  try {
+    const image = await fs.readFile(path.join(ASSET_DIR, "sagi.jpg"));
+    if (image.length >= 500 * 1024) throw new Error("Sagi image must be under 500 KB");
+    return await sock.sendMessage(chat, { image, caption: branded(text) }, quoted ? { quoted } : {});
+  } catch (error) {
+    console.error("Sagi image unavailable; sending text fallback:", error.message);
+    return await sock.sendMessage(chat, { text: branded(text) }, quoted ? { quoted } : {});
+  }
+}
 function branded(text) { return String(text) + WATERMARK; }
 
 const menu = [
@@ -49,10 +63,13 @@ export async function handleMessage(sock, message) {
   const senderNumber = sender.split("@")[0].replace(/\D/g, "");
   const isOwner = owners.includes(senderNumber);
   const isGroup = chat.endsWith("@g.us");
-  const reply = text => sock.sendMessage(chat, { text: branded(text) }, { quoted: message });
+  const reply = text => ["menu", "help", "hi", "hello", "alive"].includes(command)
+    ? sendSagiCard(sock, chat, text, message)
+    : sock.sendMessage(chat, { text: branded(text) }, { quoted: message });
 
   try {
-    if (["hi", "hello"].includes(command)) return reply("Hi, I\u0027m Sagi — the smart assistant for guidance and ideas.\nI\u0027m connected to your WhatsApp. 🌀");
+    if (["hi", "hello"].includes(command)) return reply("╭━━━〔 🌀 *SAGI SAYS HELLO* 〕━━━╮\\n│ Namaskar! 🙏\\n│ I’m Sagi — your smart assistant\\n│ for guidance and ideas. 💡\\n╰━━━━━━━━━━━━━━━━━━━━━━━━╯");
+    if (command === "alive") return reply("╭━━━〔 💚 *SAGI IS ALIVE* 〕━━━╮\\n│ Status: *ONLINE* ✅\\n│ Ready to help you anytime! ✨\\n╰━━━━━━━━━━━━━━━━━━━━━━╯");
     if (["menu", "help"].includes(command)) return reply(menu);
     if (command === "ping") return reply("Pong! 🟢 SAGA-SAGI is responding.");
     if (command === "time") return reply("🕒 " + new Date().toLocaleTimeString("en-IN", { timeZone: process.env.TIME_ZONE || "Asia/Kolkata" }));
