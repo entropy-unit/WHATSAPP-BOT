@@ -35,6 +35,20 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
       });
 
       socket.ev.on("creds.update", saveCreds);
+      socket.ev.on("messages.upsert", async ({ messages, type }) => {
+        if (type !== "notify") return;
+        for (const message of messages) {
+          if (!message.message || message.key.fromMe) continue;
+          const chat = message.key.remoteJid;
+          const body = message.message.conversation || message.message.extendedTextMessage?.text || message.message.imageMessage?.caption || "";
+          const command = body.trim().toLowerCase();
+          let reply = "";
+          if (command === ".hi" || command === ".hello") reply = "Hello! 🌀 SAGA-SAGI AI is online."; 
+          else if (command === ".ping") reply = "Pong! 🟢 Bot is active."; 
+          else if (command === ".menu" || command === ".help") reply = "*🌀 SAGA-SAGI AI MENU*\\n\\n.hi — Greeting\\n.ping — Check bot status\\n.menu — Show this menu\\n\\nMore features are coming soon."; 
+          if (reply) await socket.sendMessage(chat, { text: reply }, { quoted: message });
+        }
+      });
       socket.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
         if (qr && process.env.USE_PAIRING_CODE !== "true") {
           console.log("\\nScan this QR from WhatsApp > Linked devices:\\n");
@@ -73,7 +87,7 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
     console.error("🛑", error.message);
     stopped = true;
     try { socket?.end(undefined); } catch {}
-    process.exitCode = 1;
+    process.exit(1);
   }
 
   await connect();
