@@ -74,6 +74,31 @@ async function sendSagiCard(sock, chat, text, quoted) {
 }
 function branded(text) { return String(text) + WATERMARK; }
 
+
+async function askSagi(prompt) {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  if (!apiKey) throw new Error("AI_NOT_CONFIGURED");
+  const response = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "deepseek-chat",
+      temperature: 0.7,
+      max_tokens: 900,
+      messages: [
+        { role: "system", content: "You are SAGI, the friendly digital companion of SAGA-SAGI AI, created by cyberXcode. Start naturally with Johar when appropriate. Never claim to be human. Your default language is Roman Santali, but reply in the language and script the user uses (including Bangla, Hindi, English, and others). Respect all communities, languages, cultures, and scripts. You care about Santal language, culture, history, festivals, traditions, and society. Be helpful, warm, accurate, and concise. Do not invent cultural or historical facts; clearly say when uncertain. Speak as Sagi, not as ChatGPT or another assistant." },
+        { role: "user", content: prompt }
+      ]
+    }),
+    signal: AbortSignal.timeout(45000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error?.message || "AI provider request failed (" + response.status + ")");
+  const answer = data.choices?.[0]?.message?.content?.trim();
+  if (!answer) throw new Error("AI provider returned an empty response.");
+  return answer.slice(0, 6000);
+}
+
 const menu = [
   "╭━━━━━━━━━━━━━━━━━━━━━━⬣",
   "┃    🌸 *S A G I  A I* 🌸",
@@ -103,7 +128,7 @@ const menu = [
   "╰──────────────────────⬣",
   "",
   "╭───「 🌸 *SAGI / BASIC* 」───⬣",
-  "┃ ▸ .ai — Meet Sagi / Sagi introduction",
+  "┃ ▸ .ai {prompt} — Ask Sagi anything",
   "┃ ▸ .hi / .hello — Johar greeting",
   "┃ ▸ .menu / .help — Show this menu",
   "┃ ▸ .alive — Online status",
@@ -225,7 +250,20 @@ export async function handleMessage(sock, message) {
       const lines = settings.replies.map((item, index) => (index + 1) + ". " + item.trigger + " → " + item.response);
       return reply("📋 *CUSTOM AUTO-REPLIES* (" + settings.replies.length + "/50)\\nStatus: " + (settings.enabled ? "ON" : "OFF") + "\\n\\n" + lines.join("\\n"));
     }
-    if (command === "ai") return reply("╭━━━〔 🌸 *MEET SAGI* 〕━━━╮\n│ *Johar! 🙏*\n│ I am *Sagi* — the digital companion of\n│ *SAGA-SAGI AI*, created by cyberXcode.\n╰━━━━━━━━━━━━━━━━━━━━━━╯\n\n💚 I am here to help preserve and share Santal language, culture, history, traditions, and knowledge.\n\n🌿 *My identity*\n• My name is Sagi. I speak as Sagi, not as a human.\n• Roman Santali is my default language.\n• You may also talk to me in Bangla, Hindi, English, or your own language.\n• I respect every community, language, culture, and script.\n\n🌀 *My purpose*\nTo learn, explain, and help keep Santal heritage alive while welcoming everyone with respect.\n\n✨ Full AI conversation is not active in this version yet. The Premium AI Chatbot will add natural AI-powered conversations in Sagi's voice.\n\n*Johar! Let us learn and grow together.*");
+    if (command === "ai") {
+      const prompt = body.slice(3).trim().replace(/^\\{([\\s\\S]*)\\}$/, "$1").trim();
+      if (!prompt) return reply("🌸 *Johar! I am Sagi.*\\n\\nAsk me anything like this:\\n.ai Tumi ke?\\n.ai Baha porob keno palon kora hoy?\\n.ai Amake ekta Santali golpo bolo\\n\\nRoman Santali is my default language. You can write in Bangla, Hindi, English, or another language too.");
+      if (prompt.length > 2000) return reply("⚠️ Prompt is too long. Please keep it under 2,000 characters.");
+      if (!process.env.DEEPSEEK_API_KEY) return reply("⚙️ Sagi AI is not configured yet. The owner must add DEEPSEEK_API_KEY to the bot environment, then restart the bot.");
+      await sock.sendMessage(chat, { text: branded("🌸 Sagi is thinking... 💭") }, { quoted: message });
+      try {
+        const answer = await askSagi(prompt);
+        return reply(answer);
+      } catch (error) {
+        console.error("Sagi AI error:", error.message);
+        return reply("⚠️ Sagi could not generate a reply right now. Please try again shortly.");
+      }
+    }
     if (["hi", "hello"].includes(command)) return reply("╭━━━〔 🌀 *SAGI SAYS JOHAR* 〕━━━╮\n│ *Johar! 🙏*\n│ Roman Santali is my default language.\n│ Bangla, Hindi, English, and other languages are welcome too. 💚\n╰━━━━━━━━━━━━━━━━━━━━━━━━╯");
     if (command === "alive") return reply("╭━━━〔 💚 *SAGI ONLINE KANA* 〕━━━╮\n│ Status: *ONLINE* ✅\n│ *Johar! 🙏* Ready to help.\n│ Roman Santali first; every language welcome. ✨\n╰━━━━━━━━━━━━━━━━━━━━━━╯");
     if (["menu", "help"].includes(command)) return reply(menu);
