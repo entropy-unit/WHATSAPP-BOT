@@ -69,8 +69,8 @@ export async function handleMessage(sock, message) {
     : sock.sendMessage(chat, { text: branded(text) }, { quoted: message });
 
   try {
-    if (["hi", "hello"].includes(command)) return reply("╭━━━〔 🌀 *SAGI SAYS HELLO* 〕━━━╮\n│ Namaskar! 🙏\n│ I’m Sagi — your smart assistant\n│ for guidance and ideas. 💡\n╰━━━━━━━━━━━━━━━━━━━━━━━━╯");
-    if (command === "alive") return reply("╭━━━〔 💚 *SAGI IS ALIVE* 〕━━━╮\n│ Status: *ONLINE* ✅\n│ Ready to help you anytime! ✨\n╰━━━━━━━━━━━━━━━━━━━━━━╯");
+    if (["hi", "hello"].includes(command)) return reply("╭━━━〔 🌀 *SAGI SAYS JOHAR* 〕━━━╮\n│ *Johar! 🙏*\n│ Roman Santali is my default language.\n│ Bangla, Hindi, English, and other languages are welcome too. 💚\n╰━━━━━━━━━━━━━━━━━━━━━━━━╯");
+    if (command === "alive") return reply("╭━━━〔 💚 *SAGI ONLINE KANA* 〕━━━╮\n│ Status: *ONLINE* ✅\n│ *Johar! 🙏* Ready to help.\n│ Roman Santali first; every language welcome. ✨\n╰━━━━━━━━━━━━━━━━━━━━━━╯");
     if (["menu", "help"].includes(command)) return reply(menu);
     if (command === "ping") return reply("Pong! 🟢 SAGA-SAGI is responding.");
     if (command === "time") return reply("🕒 " + new Date().toLocaleTimeString("en-IN", { timeZone: process.env.TIME_ZONE || "Asia/Kolkata" }));
