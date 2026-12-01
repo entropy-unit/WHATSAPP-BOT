@@ -214,8 +214,9 @@ export async function handleMessage(sock, message) {
       }
       if (command === "leave") {
         if (!isGroup) return reply("Use .leave inside the group the bot should leave.");
+        await reply("👋 Bot is leaving this group now.");
         await sock.groupLeave(chat);
-        return reply("👋 Bot left this group.");
+        return;
       }
       if (command === "setstatus") {
         const status = body.slice(".setstatus".length).trim();
