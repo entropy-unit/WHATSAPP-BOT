@@ -123,6 +123,28 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
           console.log(paint("magenta", "  📸 Instagram watermark: @cyberix.code"));
           console.log(paint("cyan", "  🔗 " + INSTAGRAM_URL));
           console.log(paint("cyan", "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"));
+          const welcomeMessage = [
+            "🌀 *SAGA-SAGI AI IS ONLINE!*",
+            "",
+            "Hi, I'm Sagi, the smart assistant for guidance and ideas.",
+            "I'm connected to your WhatsApp.",
+            "",
+            "Please type .help / .menu / .hi to see my full menu.",
+            "",
+            "📸 Instagram: @cyberix.code",
+            "🔗 " + INSTAGRAM_URL
+          ].join("\n");
+          try {
+            const selfJid = socket.user?.id;
+            if (selfJid) {
+              await socket.sendMessage(selfJid, { text: welcomeMessage });
+              console.log(paint("green", "  ✉️ Online welcome message sent to your own WhatsApp chat."));
+            } else {
+              console.error(paint("yellow", "  ⚠️ Could not find your WhatsApp JID; self-message was not sent."));
+            }
+          } catch (error) {
+            console.error(paint("yellow", "  ⚠️ WhatsApp connected, but the self-welcome message failed: " + error.message));
+          }
         }
         if (connection === "close" && !stopped) {
           const code = lastDisconnect?.error?.output?.statusCode;
