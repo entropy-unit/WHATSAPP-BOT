@@ -15,7 +15,7 @@ A license-protected WhatsApp automation bot by **cyberXcode**.
 ## Features in v0.2
 - Interactive login choice: QR Code or Pairing Code (shown only when no saved WhatsApp session exists)
 - Persistent local WhatsApp session in `.auth/`
-- Branded online welcome in the terminal AND an automatic welcome message sent only to the bot's own WhatsApp chat (not to contacts or groups), including the `.help / .menu / .hi` hint and Instagram watermark/link (`@cyberix.code`).
+- Johar-first welcome in the terminal and an automatic welcome message sent only to the bot's own WhatsApp chat. Roman Santali is the intended default; users may write in Bangla, Hindi, English, or other languages. This is a language/branding preference, not yet an automatic AI translation engine.
 - Instagram watermark (`@cyberix.code`) appended to bot command replies
 - Basic commands: `.hi`, `.hello`, `.menu`, `.help`, `.ping`, `.time`, `.date`, `.about`, `.owner`, `.support`, `.status`, `.uptime`
 - Group tools: `.groupinfo`, `.tagall`, `.kick`, `.add`, `.promote`, `.demote`, `.open`, `.close`
