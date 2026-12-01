@@ -10,6 +10,9 @@ function duration(ms) {
   const s = Math.floor(ms / 1000);
   return [Math.floor(s / 86400) + "d", Math.floor(s % 86400 / 3600) + "h", Math.floor(s % 3600 / 60) + "m", s % 60 + "s"].join(" ");
 }
+const WATERMARK = "\n\n📸 Follow us: https://instagram.com/cyberix.code";
+function branded(text) { return String(text) + WATERMARK; }
+
 const menu = [
   "🌀 *SAGA-SAGI AI — COMMAND MENU*",
   "",
@@ -46,10 +49,10 @@ export async function handleMessage(sock, message) {
   const senderNumber = sender.split("@")[0].replace(/\D/g, "");
   const isOwner = owners.includes(senderNumber);
   const isGroup = chat.endsWith("@g.us");
-  const reply = text => sock.sendMessage(chat, { text }, { quoted: message });
+  const reply = text => sock.sendMessage(chat, { text: branded(text) }, { quoted: message });
 
   try {
-    if (["hi", "hello"].includes(command)) return reply("Hello! 🌀 SAGA-SAGI AI is online.");
+    if (["hi", "hello"].includes(command)) return reply("Hi, I\u0027m Sagi — the smart assistant for guidance and ideas.\nI\u0027m connected to your WhatsApp. 🌀");
     if (["menu", "help"].includes(command)) return reply(menu);
     if (command === "ping") return reply("Pong! 🟢 SAGA-SAGI is responding.");
     if (command === "time") return reply("🕒 " + new Date().toLocaleTimeString("en-IN", { timeZone: process.env.TIME_ZONE || "Asia/Kolkata" }));
@@ -66,7 +69,7 @@ export async function handleMessage(sock, message) {
     if (command === "tagall") {
       if (!isGroup) return reply("Groups only.");
       const meta = await sock.groupMetadata(chat);
-      return sock.sendMessage(chat, { text: "📢 " + (args.join(" ") || "Attention everyone!"), mentions: meta.participants.map(p => p.id) }, { quoted: message });
+      return sock.sendMessage(chat, { text: branded("📢 " + (args.join(" ") || "Attention everyone!")), mentions: meta.participants.map(p => p.id) }, { quoted: message });
     }
     if (["kick", "add", "promote", "demote", "open", "close"].includes(command)) {
       if (!isGroup) return reply("Groups only.");
