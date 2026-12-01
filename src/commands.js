@@ -33,6 +33,7 @@ const menu = [
   "*BASIC*",
   ".hi / .hello — Greeting",
   ".menu / .help — Commands",
+  ".alive — Check Sagi status",
   ".ping — Response test",
   ".time — Current time",
   ".date — Current date",
@@ -68,8 +69,8 @@ export async function handleMessage(sock, message) {
     : sock.sendMessage(chat, { text: branded(text) }, { quoted: message });
 
   try {
-    if (["hi", "hello"].includes(command)) return reply("╭━━━〔 🌀 *SAGI SAYS HELLO* 〕━━━╮\\n│ Namaskar! 🙏\\n│ I’m Sagi — your smart assistant\\n│ for guidance and ideas. 💡\\n╰━━━━━━━━━━━━━━━━━━━━━━━━╯");
-    if (command === "alive") return reply("╭━━━〔 💚 *SAGI IS ALIVE* 〕━━━╮\\n│ Status: *ONLINE* ✅\\n│ Ready to help you anytime! ✨\\n╰━━━━━━━━━━━━━━━━━━━━━━╯");
+    if (["hi", "hello"].includes(command)) return reply("╭━━━〔 🌀 *SAGI SAYS HELLO* 〕━━━╮\n│ Namaskar! 🙏\n│ I’m Sagi — your smart assistant\n│ for guidance and ideas. 💡\n╰━━━━━━━━━━━━━━━━━━━━━━━━╯");
+    if (command === "alive") return reply("╭━━━〔 💚 *SAGI IS ALIVE* 〕━━━╮\n│ Status: *ONLINE* ✅\n│ Ready to help you anytime! ✨\n╰━━━━━━━━━━━━━━━━━━━━━━╯");
     if (["menu", "help"].includes(command)) return reply(menu);
     if (command === "ping") return reply("Pong! 🟢 SAGA-SAGI is responding.");
     if (command === "time") return reply("🕒 " + new Date().toLocaleTimeString("en-IN", { timeZone: process.env.TIME_ZONE || "Asia/Kolkata" }));
