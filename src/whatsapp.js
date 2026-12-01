@@ -1,4 +1,6 @@
 import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from "@whiskeysockets/baileys";
+import readline from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
 import P from "pino";
 import qrcode from "qrcode-terminal";
 import { handleMessage } from "./commands.js";
@@ -6,19 +8,44 @@ import { handleMessage } from "./commands.js";
 const logger = P({ level: process.env.LOG_LEVEL || "silent" });
 const AUTH_DIR = ".auth";
 
+async function chooseLoginMethod() {
+  const rl = readline.createInterface({ input, output });
+  try {
+    while (true) {
+      console.log("\nChoose WhatsApp login method:");
+      console.log("  [1] QR Code");
+      console.log("  [2] Pairing Code");
+      const choice = (await rl.question("Select 1 or 2: ")).trim();
+      if (choice === "1") return { method: "qr" };
+      if (choice === "2") {
+        const phone = (await rl.question("WhatsApp phone number (country code, digits only): ")).replace(/\\D/g, "");
+        if (phone.length >= 8 && phone.length <= 15) return { method: "pairing", phone };
+        console.log("Invalid phone number. Include country code and digits only.");
+        continue;
+      }
+      console.log("Invalid option. Please enter 1 or 2.");
+    }
+  } finally {
+    rl.close();
+  }
+}
+
 export async function startWhatsApp({ credentials, verifyLicense }) {
   let stopped = false;
   let socket;
   let reconnectTimer;
   let reconnecting = false;
 
+  // Load the saved session once. Existing linked sessions do not need a new login choice.
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  const login = state.creds.registered ? { method: "existing" } : await chooseLoginMethod();
+
   async function connect() {
     if (stopped || reconnecting) return;
     reconnecting = true;
     try {
-      // This check happens before every new WhatsApp socket is created.
+      // License is checked before every new WhatsApp socket is created.
       await verifyLicense(credentials);
-      const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
       const { version } = await fetchLatestBaileysVersion();
       socket = makeWASocket({
         version, auth: state, logger,
@@ -38,7 +65,7 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
         }
       });
       socket.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
-        if (qr && process.env.USE_PAIRING_CODE !== "true") {
+        if (qr && login.method === "qr") {
           console.log("\nScan this QR in WhatsApp > Linked devices:\n");
           qrcode.generate(qr, { small: true });
         }
@@ -57,12 +84,15 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
           }, 4000);
         }
       });
-      if (process.env.USE_PAIRING_CODE === "true" && !state.creds.registered) {
-        const code = await socket.requestPairingCode(credentials.phone);
+
+      if (login.method === "pairing" && !state.creds.registered) {
+        const code = await socket.requestPairingCode(login.phone);
         console.log("\nWhatsApp pairing code:", code);
         console.log("Enter it in WhatsApp > Linked devices > Link with phone number.");
       }
-    } finally { reconnecting = false; }
+    } finally {
+      reconnecting = false;
+    }
   }
 
   function fatal(error) {
