@@ -142,7 +142,7 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
             const selfJid = socket.user?.id;
             if (selfJid) {
               try {
-                const image = await fs.readFile(path.resolve("assets/sagi.png"));
+                const image = await fs.readFile(path.resolve("assets/sagi.jpg"));
                 if (image.length >= 500 * 1024) throw new Error("Sagi image must be under 500 KB");
                 await socket.sendMessage(selfJid, { image, caption: welcomeMessage });
               } catch (imageError) {
