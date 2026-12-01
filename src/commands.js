@@ -61,7 +61,7 @@ const menu = [
   "┏━━━━━━━━━━━━━━━━━━━━┓",
   "┃ 👑 *Owner*  : CyberXCode",
   "┃ ⚙️ *Prefix* : .",
-  "┃ 📦 *Working commands* : 22",
+  "┃ 📦 *Working commands* : 36",
   "┗━━━━━━━━━━━━━━━━━━━━┛",
   "",
   "╭───「 👑 *OWNER / UPDATE* 」───⬣",
@@ -77,6 +77,7 @@ const menu = [
   "┃ ▸ .support — Support details",
   "┃ ▸ .setreply / .delreply — Custom replies",
   "┃ ▸ .listreply / .autoreply — Reply settings",
+  "┃ ▸ .jid — Chat and sender ID",
   "╰──────────────────────⬣",
   "",
   "╭───「 ⚙️ *UTILITY* 」───⬣",
@@ -84,10 +85,16 @@ const menu = [
   "┃ ▸ .time — Current time",
   "┃ ▸ .date — Current date",
   "┃ ▸ .status / .uptime — Runtime details",
+  "┃ ▸ .coin / .roll — Random games",
+  "┃ ▸ .choose A | B — Pick an option",
   "╰──────────────────────⬣",
   "",
   "╭───「 🛡️ *GROUP ADMIN* 」───⬣",
   "┃ ▸ .groupinfo — Group information",
+  "┃ ▸ .admins — List group admins",
+  "┃ ▸ .hidetag — Mention everyone silently",
+  "┃ ▸ .invite / .revoke — Group invite link",
+  "┃ ▸ .setname / .setdesc — Edit group details",
   "┃ ▸ .tagall — Mention all members",
   "┃ ▸ .kick @user — Remove member",
   "┃ ▸ .add number — Add member",
@@ -199,6 +206,22 @@ export async function handleMessage(sock, message) {
     if (command === "owner") return reply("👨‍💻 Owner: cyberXcode\nInstagram: https://instagram.com/cyberix.code\nTelegram: https://t.me/cyberixcode");
     if (command === "support") return reply("📩 Support\nTelegram: https://t.me/cyberixcode\nEmail: cyberix.code@gmail.com");
     if (["status", "uptime"].includes(command)) return reply("🟢 *BOT STATUS*\nUptime: " + duration(Date.now() - startedAt) + "\nPlatform: " + os.platform() + "\nNode: " + process.version + "\nMemory: " + Math.round(process.memoryUsage().rss / 1048576) + " MB");
+    if (command === "jid") {
+      return reply("🆔 *CHAT ID*\\n" + chat + "\\n👤 *Your number:* " + senderNumber);
+    }
+    if (command === "coin") {
+      return reply("🪙 Coin toss: *" + (Math.random() < 0.5 ? "HEADS" : "TAILS") + "*");
+    }
+    if (command === "roll") {
+      const sides = Math.max(2, Math.min(1000, Number(args[0]) || 6));
+      return reply("🎲 You rolled: *" + (Math.floor(Math.random() * sides) + 1) + "* (1–" + sides + ")");
+    }
+    if (command === "choose") {
+      const choices = body.slice(".choose".length).split("|").map(x => x.trim()).filter(Boolean);
+      if (choices.length < 2) return reply("Usage: .choose option 1 | option 2 | option 3");
+      return reply("🤔 Sagi chooses: *" + choices[Math.floor(Math.random() * choices.length)] + "*");
+    }
+    if (command === "jid" && !isGroup) return reply("🆔 " + chat);
     if (command === "groupinfo") {
       if (!isGroup) return reply("Groups only.");
       const meta = await sock.groupMetadata(chat);
@@ -208,6 +231,42 @@ export async function handleMessage(sock, message) {
       if (!isGroup) return reply("Groups only.");
       const meta = await sock.groupMetadata(chat);
       return sock.sendMessage(chat, { text: branded("📢 " + (args.join(" ") || "Attention everyone!")), mentions: meta.participants.map(p => p.id) }, { quoted: message });
+    }
+    if (["admins", "hidetag", "invite", "revoke", "setname", "setdesc"].includes(command)) {
+      if (!isGroup) return reply("⛔ This command works in groups only.");
+      const meta = await sock.groupMetadata(chat);
+      const actor = meta.participants.find(p => p.id === sender || p.id.split(":")[0] === sender.split(":")[0]);
+      if (!isOwner && !actor?.admin) return reply("⛔ Only group admins can use this command.");
+      const bot = meta.participants.find(p => p.id === sock.user.id || p.id.split(":")[0] === sock.user.id.split(":")[0]);
+      if (command === "admins") {
+        const admins = meta.participants.filter(p => p.admin).map(p => "• @" + p.id.split("@")[0]);
+        return sock.sendMessage(chat, { text: branded("🛡️ *GROUP ADMINS*\\n" + (admins.join("\\n") || "No admins found.")), mentions: meta.participants.filter(p => p.admin).map(p => p.id) }, { quoted: message });
+      }
+      if (!bot?.admin) return reply("⛔ Make the bot a group admin first.");
+      if (command === "hidetag") {
+        const text = args.join(" ").trim() || "Attention everyone!";
+        return sock.sendMessage(chat, { text: branded("📢 " + text), mentions: meta.participants.map(p => p.id) }, { quoted: message });
+      }
+      if (command === "invite") {
+        const code = await sock.groupInviteCode(chat);
+        return reply("🔗 Group invite link:\\nhttps://chat.whatsapp.com/" + code);
+      }
+      if (command === "revoke") {
+        const code = await sock.groupRevokeInvite(chat);
+        return reply("🔒 Group invite link reset.\\nNew code: " + code);
+      }
+      if (command === "setname") {
+        const name = body.slice(".setname".length).trim();
+        if (!name || name.length > 100) return reply("Usage: .setname New group name (max 100 characters)");
+        await sock.groupUpdateSubject(chat, name);
+        return reply("✅ Group name updated.");
+      }
+      if (command === "setdesc") {
+        const description = body.slice(".setdesc".length).trim();
+        if (!description || description.length > 2048) return reply("Usage: .setdesc Your group description (max 2048 characters)");
+        await sock.groupUpdateDescription(chat, description);
+        return reply("✅ Group description updated.");
+      }
     }
     if (["kick", "add", "promote", "demote", "open", "close"].includes(command)) {
       if (!isGroup) return reply("Groups only.");
