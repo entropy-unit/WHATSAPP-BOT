@@ -20,6 +20,29 @@ function duration(ms) {
 const WATERMARK = "\n\n╭━━━〔 📸 *CYBERXCODE* 〕━━━╮\n│ @cyberix.code\n│ https://instagram.com/cyberix.code\n╰━━━━━━━━━━━━━━━━━━━━━━╯";
 const ASSET_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../assets");
 const AUTOREPLY_FILE = path.resolve(process.cwd(), "data", "autoreplies.json");
+const BOT_SETTINGS_FILE = path.resolve(process.cwd(), "data", "botsettings.json");
+const cooldowns = new Map();
+async function loadBotSettings() {
+  try {
+    const value = JSON.parse(await fs.readFile(BOT_SETTINGS_FILE, "utf8"));
+    return {
+      mode: value.mode === "private" ? "private" : "public",
+      cooldownSeconds: Number.isInteger(value.cooldownSeconds) ? Math.max(0, Math.min(60, value.cooldownSeconds)) : 3,
+      bannedUsers: Array.isArray(value.bannedUsers) ? value.bannedUsers : [],
+      bannedGroups: Array.isArray(value.bannedGroups) ? value.bannedGroups : []
+    };
+  } catch (error) {
+    if (error.code !== "ENOENT") console.error("Bot settings could not be read:", error.message);
+    return { mode: "public", cooldownSeconds: 3, bannedUsers: [], bannedGroups: [] };
+  }
+}
+async function saveBotSettings(settings) {
+  await fs.mkdir(path.dirname(BOT_SETTINGS_FILE), { recursive: true });
+  const temp = BOT_SETTINGS_FILE + ".tmp";
+  await fs.writeFile(temp, JSON.stringify(settings, null, 2) + "\n", { mode: 0o600 });
+  await fs.rename(temp, BOT_SETTINGS_FILE);
+}
+
 async function loadAutoReplies() {
   try {
     const data = JSON.parse(await fs.readFile(AUTOREPLY_FILE, "utf8"));
@@ -61,7 +84,7 @@ const menu = [
   "┏━━━━━━━━━━━━━━━━━━━━┓",
   "┃ 👑 *Owner*  : CyberXCode",
   "┃ ⚙️ *Prefix* : .",
-  "┃ 📦 *Working commands* : 41",
+  "┃ 📦 *Working commands* : 50",
   "┗━━━━━━━━━━━━━━━━━━━━┛",
   "",
   "╭───「 👑 *OWNER / UPDATE* 」───⬣",
@@ -71,6 +94,12 @@ const menu = [
   "┃ ▸ .leave — Bot leaves current group (owner)",
   "┃ ▸ .block / .unblock — Block controls (owner)",
   "┃ ▸ .setstatus — Change WhatsApp profile status (owner)",
+  "┃ ▸ .addgroup link — Join by invite link (owner)",
+  "┃ ▸ .banuser / .unbanuser — Bot access control",
+  "┃ ▸ .bangroup / .unbangroup — Group access control",
+  "┃ ▸ .public / .private — Bot access mode",
+  "┃ ▸ .cooldown seconds — Set command delay",
+  "┃ ▸ .botstatus — Mode and cooldown status",
   "╰──────────────────────⬣",
   "",
   "╭───「 🌸 *SAGI / BASIC* 」───⬣",
@@ -128,6 +157,16 @@ export async function handleMessage(sock, message) {
   const senderNumber = sender.split("@")[0].replace(/\D/g, "");
   const isOwner = owners.includes(senderNumber);
   const isGroup = chat.endsWith("@g.us");
+  const botSettings = await loadBotSettings();
+  if (botSettings.bannedGroups.includes(chat) || botSettings.bannedUsers.includes(senderNumber)) return;
+  if (botSettings.mode === "private" && !isOwner) return;
+  if (!isOwner && isCommand && botSettings.cooldownSeconds > 0) {
+    const now = Date.now();
+    const last = cooldowns.get(senderNumber) || 0;
+    const wait = botSettings.cooldownSeconds * 1000 - (now - last);
+    if (wait > 0) return;
+    cooldowns.set(senderNumber, now);
+  }
   const reply = text => ["menu", "help", "hi", "hello", "alive"].includes(command)
     ? sendSagiCard(sock, chat, text, message)
     : sock.sendMessage(chat, { text: branded(text) }, { quoted: message });
@@ -236,6 +275,52 @@ export async function handleMessage(sock, message) {
           await sock.updateBlockStatus(target, command === "block" ? "block" : "unblock");
         }
         return reply("✅ " + targets.length + " contact(s) " + (command === "block" ? "blocked." : "unblocked."));
+      }
+    }
+    if (["public", "private", "cooldown", "banuser", "unbanuser", "bangroup", "unbangroup", "addgroup", "botstatus"].includes(command)) {
+      if (!isOwner) return reply("⛔ Owner-only command.");
+      if (command === "public" || command === "private") {
+        botSettings.mode = command;
+        await saveBotSettings(botSettings);
+        return reply(command === "public" ? "🌐 Public mode ON. Users can use the bot." : "🔒 Private mode ON. Only the owner can use the bot.");
+      }
+      if (command === "cooldown") {
+        const seconds = Number(args[0]);
+        if (!Number.isInteger(seconds) || seconds < 0 || seconds > 60) return reply("Usage: .cooldown 0-60\\n0 disables cooldown; recommended 3-5 seconds.");
+        botSettings.cooldownSeconds = seconds;
+        await saveBotSettings(botSettings);
+        return reply("⏳ Command cooldown set to " + seconds + " second(s).");
+      }
+      if (command === "botstatus") {
+        return reply("🤖 *SAGI CONTROL STATUS*\\nMode: " + botSettings.mode.toUpperCase() + "\\nCooldown: " + botSettings.cooldownSeconds + "s\\nBanned users: " + botSettings.bannedUsers.length + "\\nBanned groups: " + botSettings.bannedGroups.length);
+      }
+      if (command === "banuser" || command === "unbanuser") {
+        const mentioned = message.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
+        const number = (mentioned[0] || args[0] || "").split("@")[0].replace(/\\D/g, "");
+        if (number.length < 7 || number.length > 15) return reply("Usage: ." + command + " 919XXXXXXXXX (or tag a user)");
+        if (number === senderNumber || owners.includes(number)) return reply("⛔ You cannot ban the bot owner.");
+        const set = new Set(botSettings.bannedUsers);
+        if (command === "banuser") set.add(number); else set.delete(number);
+        botSettings.bannedUsers = [...set];
+        await saveBotSettings(botSettings);
+        return reply(command === "banuser" ? "🚫 User blocked from using this bot." : "✅ User access restored.");
+      }
+      if (command === "bangroup" || command === "unbangroup") {
+        const target = isGroup && !args[0] ? chat : args[0];
+        if (!target || !target.endsWith("@g.us")) return reply("Use this inside the target group, or provide its full group JID.");
+        const set = new Set(botSettings.bannedGroups);
+        if (command === "bangroup") set.add(target); else set.delete(target);
+        botSettings.bannedGroups = [...set];
+        await saveBotSettings(botSettings);
+        return reply(command === "bangroup" ? "🚫 This group is blocked from using the bot." : "✅ Group access restored.");
+      }
+      if (command === "addgroup") {
+        const rawLink = args[0] || "";
+        const match = rawLink.match(/chat\\.whatsapp\\.com\\/([A-Za-z0-9]+)/);
+        const code = match ? match[1] : rawLink;
+        if (!/^[A-Za-z0-9]{10,}$/.test(code)) return reply("Usage: .addgroup https://chat.whatsapp.com/INVITE_CODE");
+        const joined = await sock.groupAcceptInvite(code);
+        return reply("✅ Group joined successfully.\\nGroup ID: " + joined);
       }
     }
     if (command === "ping") return reply("Pong! 🟢 SAGA-SAGI is responding.");
