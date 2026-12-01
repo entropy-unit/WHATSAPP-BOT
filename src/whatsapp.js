@@ -117,19 +117,21 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
           console.log(paint("green", "  ╔════════════════════════════════════════════════════╗"));
           console.log(paint("green", "  ║       ✅ WHATSAPP CONNECTED — SAGI IS ONLINE       ║"));
           console.log(paint("green", "  ╚════════════════════════════════════════════════════╝"));
-          console.log(paint("brightCyan", "  Hi, I'm Sagi, the smart assistant for guidance and ideas."));
-          console.log(paint("white", "  I'm connected to your WhatsApp. 🌀"));
+          console.log(paint("brightCyan", "  Johar! 🙏 Sagi WhatsApp re online kana."));
+          console.log(paint("white", "  Roman Santali is Sagi's default language; every language is welcome. 🌀"));
           console.log(paint("yellow", "  Please type .help / .menu / .hi to see my full menu."));
           console.log(paint("magenta", "  📸 Instagram watermark: @cyberix.code"));
           console.log(paint("cyan", "  🔗 " + INSTAGRAM_URL));
           console.log(paint("cyan", "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"));
           const welcomeMessage = [
             "╭━━━〔 🌀 *SAGA-SAGI AI* 〕━━━╮",
-            "│ 💚 *SAGI IS ONLINE!*",
+            "│ 💚 *SAGI ONLINE KANA!*",
             "╰━━━━━━━━━━━━━━━━━━━━━━╯",
             "",
-            "Hi, I'm Sagi — your smart assistant for guidance and ideas.",
-            "I'm connected to your WhatsApp.",
+            "*Johar! 🙏*",
+            "Roman Santali is Sagi's default language.",
+            "You can also write in Bangla, Hindi, English, or your own language.",
+            "Sagi respects every language, community, and script.",
             "",
             "✨ Type .help / .menu / .hi / .alive",
             "",
