@@ -6,6 +6,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import qrcode from "qrcode-terminal";
 import { handleMessage } from "./commands.js";
+import { paint } from "./ui.js";
 
 const logger = P({ level: process.env.LOG_LEVEL || "silent" });
 const AUTH_DIR = ".auth";
@@ -40,18 +41,21 @@ async function chooseLoginMethod() {
   const rl = readline.createInterface({ input, output });
   try {
     while (true) {
-      console.log("\nChoose WhatsApp login method:");
-      console.log("  [1] QR Code");
-      console.log("  [2] Pairing Code");
-      const choice = (await rl.question("Select 1 or 2: ")).trim();
+      console.log("");
+      console.log(paint("cyan", "  ╔══════════════════════════════════════════╗"));
+      console.log(paint("cyan", "  ║") + paint("bold", "          📲 WHATSAPP LINKING              ") + paint("cyan", "║"));
+      console.log(paint("cyan", "  ╚══════════════════════════════════════════╝"));
+      console.log(paint("green", "    [1] 📷 QR CODE") + paint("dim", " — Scan using Linked devices"));
+      console.log(paint("brightMagenta", "    [2] 🔢 PAIRING CODE") + paint("dim", " — Link with phone number"));
+      const choice = (await rl.question(paint("yellow", "\n  👉 Choose login method (1/2): "))).trim();
       if (choice === "1") return { method: "qr" };
       if (choice === "2") {
-        const phone = (await rl.question("WhatsApp phone number (country code, digits only): ")).replace(/\D/g, "");
+        const phone = (await rl.question(paint("brightCyan", "  📞 WhatsApp number (country code, digits only): "))).replace(/\D/g, "");
         if (phone.length >= 8 && phone.length <= 15) return { method: "pairing", phone };
-        console.log("Invalid phone number. Include country code and digits only.");
+        console.log(paint("red", "  ⚠️ Invalid phone number. Include country code and digits only."));
         continue;
       }
-      console.log("Invalid option. Please enter 1 or 2.");
+      console.log(paint("red", "  ⚠️ Invalid option. Please enter 1 or 2."));
     }
   } finally {
     rl.close();
@@ -67,6 +71,9 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
   // Load the saved session once. Existing linked sessions do not need a new login choice.
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const login = state.creds.registered ? { method: "existing" } : await chooseLoginMethod();
+  if (login.method === "existing") {
+    console.log(paint("green", "\n  🔗 Saved WhatsApp session found. Reconnecting..."));
+  }
 
   async function connect() {
     if (stopped || reconnecting) return;
@@ -94,10 +101,14 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
       });
       socket.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
         if (qr && login.method === "qr") {
-          console.log("\nScan this QR in WhatsApp > Linked devices:\n");
+          console.log(paint("brightCyan", "\n  📷 SCAN THIS QR"));
+          console.log(paint("white", "  WhatsApp > Linked devices > Link a device\n"));
           qrcode.generate(qr, { small: true });
         }
-        if (connection === "open") console.log("✅ WhatsApp connected. SAGA-SAGI is online.");
+        if (connection === "open") {
+          console.log(paint("green", "\n  ✅ WHATSAPP CONNECTED — SAGA-SAGI IS ONLINE!"));
+          console.log(paint("cyan", "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"));
+        }
         if (connection === "close" && !stopped) {
           const code = lastDisconnect?.error?.output?.statusCode;
           if (code) console.error("Disconnect code:", code, "| Reason:", lastDisconnect?.error?.message || "Unknown");
@@ -118,8 +129,10 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
 
       if (login.method === "pairing" && !state.creds.registered) {
         const code = await socket.requestPairingCode(login.phone);
-        console.log("\nWhatsApp pairing code:", code);
-        console.log("Enter it in WhatsApp > Linked devices > Link with phone number.");
+        console.log(paint("brightMagenta", "\n  🔢 YOUR WHATSAPP PAIRING CODE"));
+        console.log(paint("bold", paint("yellow", "  " + code)));
+        console.log(paint("white", "  WhatsApp > Linked devices > Link with phone number."));
+        console.log(paint("dim", "  Do not share this code with anyone.\n"));
       }
     } finally {
       reconnecting = false;
