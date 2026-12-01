@@ -251,7 +251,8 @@ export async function handleMessage(sock, message) {
       return reply("📋 *CUSTOM AUTO-REPLIES* (" + settings.replies.length + "/50)\\nStatus: " + (settings.enabled ? "ON" : "OFF") + "\\n\\n" + lines.join("\\n"));
     }
     if (command === "ai") {
-      const prompt = body.slice(3).trim().replace(/^\\{([\\s\\S]*)\\}$/, "$1").trim();
+      let prompt = body.slice(3).trim();
+      if (prompt.startsWith("{") && prompt.endsWith("}")) prompt = prompt.slice(1, -1).trim();
       if (!prompt) return reply("🌸 *Johar! I am Sagi.*\\n\\nAsk me anything like this:\\n.ai Tumi ke?\\n.ai Baha porob keno palon kora hoy?\\n.ai Amake ekta Santali golpo bolo\\n\\nRoman Santali is my default language. You can write in Bangla, Hindi, English, or another language too.");
       if (prompt.length > 2000) return reply("⚠️ Prompt is too long. Please keep it under 2,000 characters.");
       if (!process.env.DEEPSEEK_API_KEY) return reply("⚙️ Sagi AI is not configured yet. The owner must add DEEPSEEK_API_KEY to the bot environment, then restart the bot.");
