@@ -13,7 +13,7 @@ A license-protected WhatsApp automation bot by **cyberXcode**.
 **Source protection:** This repository is public, so committed client code is visible. Obfuscation/encryption cannot guarantee secrecy. Never commit private keys, API secrets, owner credentials, or proprietary server logic. Keep license decisions and secrets on the server.
 
 ## Features in v0.2
-- QR linking or pairing-code linking
+- Interactive login choice: QR Code or Pairing Code (shown only when no saved WhatsApp session exists)
 - Persistent local WhatsApp session in `.auth/`
 - Basic commands: `.hi`, `.hello`, `.menu`, `.help`, `.ping`, `.time`, `.date`, `.about`, `.owner`, `.support`, `.status`, `.uptime`
 - Group tools: `.groupinfo`, `.tagall`, `.kick`, `.add`, `.promote`, `.demote`, `.open`, `.close`
@@ -51,7 +51,7 @@ npm start
 Windows PowerShell: use `Copy-Item .env.example .env` instead of `cp`.
 
 ## Configuration
-Edit `.env`:
+Edit `.env` for the license API and other settings. During first WhatsApp linking, choose QR Code or Pairing Code in the terminal:
 | Variable | Purpose |
 |---|---|
 | `LICENSE_API_URL` | License verification endpoint |
