@@ -61,12 +61,16 @@ const menu = [
   "┏━━━━━━━━━━━━━━━━━━━━┓",
   "┃ 👑 *Owner*  : CyberXCode",
   "┃ ⚙️ *Prefix* : .",
-  "┃ 📦 *Working commands* : 36",
+  "┃ 📦 *Working commands* : 41",
   "┗━━━━━━━━━━━━━━━━━━━━┛",
   "",
   "╭───「 👑 *OWNER / UPDATE* 」───⬣",
   "┃ ▸ .update — Update bot from GitHub",
   "┃ ▸ .owner — Owner details",
+  "┃ ▸ .groups — List joined groups (owner)",
+  "┃ ▸ .leave — Bot leaves current group (owner)",
+  "┃ ▸ .block / .unblock — Block controls (owner)",
+  "┃ ▸ .setstatus — Change WhatsApp profile status (owner)",
   "╰──────────────────────⬣",
   "",
   "╭───「 🌸 *SAGI / BASIC* 」───⬣",
@@ -197,6 +201,40 @@ export async function handleMessage(sock, message) {
       } catch (error) {
         const detail = (error.stderr || error.message || "Unknown update error").toString().trim();
         return reply("⚠️ *UPDATE FAILED*\n" + detail.slice(0, 1500) + "\n\nCheck that this folder is a Git clone with the origin remote configured, then run git pull manually.");
+      }
+    }
+    if (["groups", "leave", "block", "unblock", "setstatus"].includes(command)) {
+      if (!isOwner) return reply("⛔ This is an owner-only command.");
+      if (command === "groups") {
+        const groups = await sock.groupFetchAllParticipating();
+        const entries = Object.values(groups || {});
+        if (!entries.length) return reply("ℹ️ Bot has not joined any groups.");
+        const lines = entries.map((g, i) => (i + 1) + ". " + g.subject + " — " + g.id);
+        return reply("📚 *BOT GROUP LIST* (" + entries.length + ")\\n" + lines.join("\\n"));
+      }
+      if (command === "leave") {
+        if (!isGroup) return reply("Use .leave inside the group the bot should leave.");
+        await sock.groupLeave(chat);
+        return reply("👋 Bot left this group.");
+      }
+      if (command === "setstatus") {
+        const status = body.slice(".setstatus".length).trim();
+        if (!status || status.length > 139) return reply("Usage: .setstatus Your status (max 139 characters)");
+        await sock.updateProfileStatus(status);
+        return reply("✅ WhatsApp profile status updated.");
+      }
+      if (command === "block" || command === "unblock") {
+        let targets = message.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
+        if (!targets.length && args[0]) {
+          const number = args[0].replace(/\\D/g, "");
+          if (number.length < 7 || number.length > 15) return reply("Usage: .block 919XXXXXXXXX or tag a user.");
+          targets = [number + "@s.whatsapp.net"];
+        }
+        if (!targets.length) return reply("Usage: ." + command + " 919XXXXXXXXX or tag a user.");
+        for (const target of targets) {
+          await sock.updateBlockStatus(target, command === "block" ? "block" : "unblock");
+        }
+        return reply("✅ " + targets.length + " contact(s) " + (command === "block" ? "blocked." : "unblocked."));
       }
     }
     if (command === "ping") return reply("Pong! 🟢 SAGA-SAGI is responding.");
