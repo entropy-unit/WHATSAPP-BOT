@@ -84,7 +84,7 @@ const menu = [
   "┏━━━━━━━━━━━━━━━━━━━━┓",
   "┃ 👑 *Owner*  : CyberXCode",
   "┃ ⚙️ *Prefix* : .",
-  "┃ 📦 *Working commands* : 50",
+  "┃ 📦 *Working commands* : 51",
   "┗━━━━━━━━━━━━━━━━━━━━┛",
   "",
   "╭───「 👑 *OWNER / UPDATE* 」───⬣",
@@ -103,6 +103,7 @@ const menu = [
   "╰──────────────────────⬣",
   "",
   "╭───「 🌸 *SAGI / BASIC* 」───⬣",
+  "┃ ▸ .ai — Meet Sagi / Sagi introduction",
   "┃ ▸ .hi / .hello — Johar greeting",
   "┃ ▸ .menu / .help — Show this menu",
   "┃ ▸ .alive — Online status",
@@ -167,7 +168,7 @@ export async function handleMessage(sock, message) {
     if (wait > 0) return;
     cooldowns.set(senderNumber, now);
   }
-  const reply = text => ["menu", "help", "hi", "hello", "alive"].includes(command)
+  const reply = text => ["menu", "help", "hi", "hello", "alive", "ai"].includes(command)
     ? sendSagiCard(sock, chat, text, message)
     : sock.sendMessage(chat, { text: branded(text) }, { quoted: message });
 
@@ -224,6 +225,7 @@ export async function handleMessage(sock, message) {
       const lines = settings.replies.map((item, index) => (index + 1) + ". " + item.trigger + " → " + item.response);
       return reply("📋 *CUSTOM AUTO-REPLIES* (" + settings.replies.length + "/50)\\nStatus: " + (settings.enabled ? "ON" : "OFF") + "\\n\\n" + lines.join("\\n"));
     }
+    if (command === "ai") return reply("╭━━━〔 🌸 *MEET SAGI* 〕━━━╮\n│ *Johar! 🙏*\n│ I am *Sagi* — the digital companion of\n│ *SAGA-SAGI AI*, created by cyberXcode.\n╰━━━━━━━━━━━━━━━━━━━━━━╯\n\n💚 I am here to help preserve and share Santal language, culture, history, traditions, and knowledge.\n\n🌿 *My identity*\n• My name is Sagi. I speak as Sagi, not as a human.\n• Roman Santali is my default language.\n• You may also talk to me in Bangla, Hindi, English, or your own language.\n• I respect every community, language, culture, and script.\n\n🌀 *My purpose*\nTo learn, explain, and help keep Santal heritage alive while welcoming everyone with respect.\n\n✨ Full AI conversation is not active in this version yet. The Premium AI Chatbot will add natural AI-powered conversations in Sagi's voice.\n\n*Johar! Let us learn and grow together.*");
     if (["hi", "hello"].includes(command)) return reply("╭━━━〔 🌀 *SAGI SAYS JOHAR* 〕━━━╮\n│ *Johar! 🙏*\n│ Roman Santali is my default language.\n│ Bangla, Hindi, English, and other languages are welcome too. 💚\n╰━━━━━━━━━━━━━━━━━━━━━━━━╯");
     if (command === "alive") return reply("╭━━━〔 💚 *SAGI ONLINE KANA* 〕━━━╮\n│ Status: *ONLINE* ✅\n│ *Johar! 🙏* Ready to help.\n│ Roman Santali first; every language welcome. ✨\n╰━━━━━━━━━━━━━━━━━━━━━━╯");
     if (["menu", "help"].includes(command)) return reply(menu);
