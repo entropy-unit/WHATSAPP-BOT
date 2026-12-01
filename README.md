@@ -63,6 +63,9 @@ Edit `.env`:
 
 Default license API: `https://sagi-whatsapp-bot.vercel.app/api/verify`.
 
+### Owner bypass (server-side only)
+The verification API supports an Owner credential pair configured only in the Vercel project's server-side environment variables: `OWNER_PHONE` (digits only, with country code) and `OWNER_SERIAL`. The API checks this pair before looking up customer licenses. Do **not** add either value to this repository, `.env.example`, a Docker image, or a public client build. After setting or rotating these variables, redeploy the license API. The Owner still must enter the matching phone and serial at bot startup; all other users remain subject to normal license checks.
+
 ## Project structure
 ```
 WHATSAPP-BOT/
