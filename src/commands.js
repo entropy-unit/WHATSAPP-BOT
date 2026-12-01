@@ -111,10 +111,10 @@ export async function handleMessage(sock, message) {
           maxBuffer: 1024 * 1024
         });
         const result = (stdout || stderr || "GitHub update checked.").trim();
-        return reply("🔄 *GITHUB UPDATE RESULT*\\n" + result.slice(0, 2500) + "\\n\\nIf files changed, stop the bot with Ctrl+C and run npm start again.");
+        return reply("🔄 *GITHUB UPDATE RESULT*\n" + result.slice(0, 2500) + "\n\nIf files changed, stop the bot with Ctrl+C and run npm start again.");
       } catch (error) {
         const detail = (error.stderr || error.message || "Unknown update error").toString().trim();
-        return reply("⚠️ *UPDATE FAILED*\\n" + detail.slice(0, 1500) + "\\n\\nCheck that this folder is a Git clone with the origin remote configured, then run git pull manually.");
+        return reply("⚠️ *UPDATE FAILED*\n" + detail.slice(0, 1500) + "\n\nCheck that this folder is a Git clone with the origin remote configured, then run git pull manually.");
       }
     }
     if (command === "ping") return reply("Pong! 🟢 SAGA-SAGI is responding.");
