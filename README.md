@@ -15,7 +15,7 @@ A license-protected WhatsApp automation bot by **cyberXcode**.
 ## Features in v0.2
 - Interactive login choice: QR Code or Pairing Code (shown only when no saved WhatsApp session exists)
 - Persistent local WhatsApp session in `.auth/`
-- Online greeting when WhatsApp connects: “Hi, I\u0027m Sagi — the smart assistant for guidance and ideas. I\u0027m connected to your WhatsApp.”
+- Branded online welcome in the terminal with Sagi's greeting, the `.help / .menu / .hi` hint, and Instagram watermark/link (`@cyberix.code`).
 - Instagram watermark (`@cyberix.code`) appended to bot command replies
 - Basic commands: `.hi`, `.hello`, `.menu`, `.help`, `.ping`, `.time`, `.date`, `.about`, `.owner`, `.support`, `.status`, `.uptime`
 - Group tools: `.groupinfo`, `.tagall`, `.kick`, `.add`, `.promote`, `.demote`, `.open`, `.close`
