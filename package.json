@@ -1,10 +1,13 @@
 {
   "name": "saga-sagi-whatsapp-bot",
-  "version": "0.1.0",
-  "description": "SAGA-SAGI AI WhatsApp bot with mandatory remote license verification",
+  "version": "0.2.0",
+  "description": "SAGA-SAGI AI WhatsApp bot with mandatory license verification",
   "main": "src/index.js",
   "type": "module",
-  "scripts": { "start": "node src/index.js", "check": "node --check src/index.js && node --check src/license.js && node --check src/whatsapp.js" },
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js && node --check src/license.js && node --check src/whatsapp.js && node --check src/commands.js"
+  },
   "engines": { "node": ">=20.0.0" },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.18",
