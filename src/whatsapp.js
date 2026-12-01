@@ -3,35 +3,37 @@ import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import P from "pino";
 import path from "node:path";
+import fs from "node:fs/promises";
 import qrcode from "qrcode-terminal";
 import { handleMessage } from "./commands.js";
 
 const logger = P({ level: process.env.LOG_LEVEL || "silent" });
 const AUTH_DIR = ".auth";
 
-function showRelinkInstructions() {
+async function resetInvalidSession() {
   const authPath = path.resolve(AUTH_DIR);
-  const projectPath = process.cwd();
-  const safeProjectPath = JSON.stringify(projectPath);
+  const backupPath = path.resolve(`.auth-backup-${new Date().toISOString().replace(/[:.]/g, "-")}`);
 
-  console.error("\n🛑 Your saved WhatsApp session is no longer valid.");
-  console.error("📁 Session folder location: " + authPath);
-  console.error("\nYour existing session will be backed up first. It will NOT be permanently deleted.");
+  console.error("\\n🛑 WhatsApp session is invalid (logged out).");
+  console.error("📁 Session folder: " + authPath);
 
-  if (process.platform === "win32") {
-    console.error("\nWindows PowerShell — copy and run these commands:");
-    console.error("Set-Location " + safeProjectPath);
-    console.error('if (Test-Path ".auth") { Rename-Item ".auth" (".auth-backup-" + (Get-Date -Format "yyyyMMdd-HHmmss")) }');
-    console.error("npm start");
-  } else {
-    console.error("\nTermux / Linux / macOS — copy and run this full command:");
-    console.error("cd " + safeProjectPath + ' && if [ -d ".auth" ]; then mv ".auth" ".auth-backup-$(date +%Y%m%d-%H%M%S)"; fi && npm start');
+  try {
+    await fs.rename(authPath, backupPath);
+    console.error("✅ Old session safely backed up to: " + backupPath);
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      console.error("ℹ️ No old session folder found; nothing to back up.");
+    } else {
+      console.error("⚠️ Could not back up the old session: " + error.message);
+      console.error("The old session folder has NOT been deleted.");
+    }
   }
 
-  console.error("\n📲 After restart, choose [1] QR Code or [2] Pairing Code.");
+  console.error("\\n🔁 Restart the bot with: npm start");
+  console.error("Then choose [1] QR Code or [2] Pairing Code.");
   console.error("QR: WhatsApp > Linked devices > Link a device.");
   console.error("Pairing: WhatsApp > Linked devices > Link with phone number.");
-  console.error("\nNote: This only backs up the bot's local login session. It does not delete your WhatsApp account or chats.");
+  console.error("\\n⏹️ Bot will now stop automatically. Your WhatsApp account and chats are not deleted.");
 }
 
 async function chooseLoginMethod() {
@@ -90,7 +92,7 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
           catch (error) { console.error("Message handler:", error.message); }
         }
       });
-      socket.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
+      socket.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
         if (qr && login.method === "qr") {
           console.log("\nScan this QR in WhatsApp > Linked devices:\n");
           qrcode.generate(qr, { small: true });
@@ -100,10 +102,11 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
           const code = lastDisconnect?.error?.output?.statusCode;
           if (code) console.error("Disconnect code:", code, "| Reason:", lastDisconnect?.error?.message || "Unknown");
           if (code === DisconnectReason.loggedOut) {
-            console.error("WhatsApp rejected the saved login session.");
-            showRelinkInstructions();
             stopped = true;
-            return;
+            clearTimeout(reconnectTimer);
+            try { socket?.end(undefined); } catch {}
+            await resetInvalidSession();
+            process.exit(1);
           }
           console.log("Connection closed. Rechecking license before reconnect...");
           reconnectTimer = setTimeout(() => {
