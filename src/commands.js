@@ -207,7 +207,7 @@ export async function handleMessage(sock, message) {
     if (command === "support") return reply("📩 Support\nTelegram: https://t.me/cyberixcode\nEmail: cyberix.code@gmail.com");
     if (["status", "uptime"].includes(command)) return reply("🟢 *BOT STATUS*\nUptime: " + duration(Date.now() - startedAt) + "\nPlatform: " + os.platform() + "\nNode: " + process.version + "\nMemory: " + Math.round(process.memoryUsage().rss / 1048576) + " MB");
     if (command === "jid") {
-      return reply("🆔 *CHAT ID*\\n" + chat + "\\n👤 *Your number:* " + senderNumber);
+      return reply("🆔 *CHAT ID*\n" + chat + "\n👤 *Your number:* " + senderNumber);
     }
     if (command === "coin") {
       return reply("🪙 Coin toss: *" + (Math.random() < 0.5 ? "HEADS" : "TAILS") + "*");
@@ -221,7 +221,6 @@ export async function handleMessage(sock, message) {
       if (choices.length < 2) return reply("Usage: .choose option 1 | option 2 | option 3");
       return reply("🤔 Sagi chooses: *" + choices[Math.floor(Math.random() * choices.length)] + "*");
     }
-    if (command === "jid" && !isGroup) return reply("🆔 " + chat);
     if (command === "groupinfo") {
       if (!isGroup) return reply("Groups only.");
       const meta = await sock.groupMetadata(chat);
