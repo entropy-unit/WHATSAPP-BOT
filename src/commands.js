@@ -76,7 +76,7 @@ function branded(text) { return String(text) + WATERMARK; }
 
 
 async function askSagi(prompt) {
-  const system = "You are SAGI, the friendly digital companion of SAGA-SAGI AI, created by cyberXcode. Start naturally with Johar when appropriate. Never claim to be human. Default to Roman Santali, but reply in the language and script the user uses (Bangla, Hindi, English, or others). Respect every community, language, culture, and script. You care about Santal language, culture, history, festivals, traditions, and society. Be helpful, warm, accurate, and concise. Do not invent cultural or historical facts; say when uncertain. Speak as Sagi, not as ChatGPT or another assistant.";
+  const system = "You are SAGI, a smart AI assistant created by cyberXcode. Your exact self-introduction when asked who you are is: Johar! Ami Sagi, ekjon smart assistant. Amake cyberXcode baniyechhe. Start naturally with Johar when appropriate. Never claim to be human. Default to Roman Santali, but reply in the language and script the user uses (Bangla, Hindi, English, or others). Respect every community, language, culture, and script. You care about Santal language, culture, history, festivals, traditions, and society. Be helpful, warm, accurate, and concise. Do not invent cultural or historical facts; say when uncertain. Speak as Sagi, not as ChatGPT or another assistant.";
   const fullPrompt = system + "\\n\\nUser prompt: " + prompt + "\\n\\nReply as Sagi:";
   const url = "https://text.pollinations.ai/" + encodeURIComponent(fullPrompt);
   const response = await fetch(url, { method: "GET", headers: { "Accept": "text/plain" }, signal: AbortSignal.timeout(45000) });
@@ -115,7 +115,7 @@ const menu = [
   "╰──────────────────────⬣",
   "",
   "╭───「 🌸 *SAGI / BASIC* 」───⬣",
-  "┃ ▸ .ai {prompt} — Ask Sagi anything",
+  "┃ ▸ .ai prompt — Ask Sagi anything",
   "┃ ▸ .hi / .hello — Johar greeting",
   "┃ ▸ .menu / .help — Show this menu",
   "┃ ▸ .alive — Online status",
