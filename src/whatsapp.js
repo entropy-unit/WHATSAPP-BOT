@@ -2,11 +2,37 @@ import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFile
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import P from "pino";
+import path from "node:path";
 import qrcode from "qrcode-terminal";
 import { handleMessage } from "./commands.js";
 
 const logger = P({ level: process.env.LOG_LEVEL || "silent" });
 const AUTH_DIR = ".auth";
+
+function showRelinkInstructions() {
+  const authPath = path.resolve(AUTH_DIR);
+  const projectPath = process.cwd();
+  const safeProjectPath = JSON.stringify(projectPath);
+
+  console.error("\n🛑 Your saved WhatsApp session is no longer valid.");
+  console.error("📁 Session folder location: " + authPath);
+  console.error("\nYour existing session will be backed up first. It will NOT be permanently deleted.");
+
+  if (process.platform === "win32") {
+    console.error("\nWindows PowerShell — copy and run these commands:");
+    console.error("Set-Location " + safeProjectPath);
+    console.error('if (Test-Path ".auth") { Rename-Item ".auth" (".auth-backup-" + (Get-Date -Format "yyyyMMdd-HHmmss")) }');
+    console.error("npm start");
+  } else {
+    console.error("\nTermux / Linux / macOS — copy and run this full command:");
+    console.error("cd " + safeProjectPath + ' && if [ -d ".auth" ]; then mv ".auth" ".auth-backup-$(date +%Y%m%d-%H%M%S)"; fi && npm start');
+  }
+
+  console.error("\n📲 After restart, choose [1] QR Code or [2] Pairing Code.");
+  console.error("QR: WhatsApp > Linked devices > Link a device.");
+  console.error("Pairing: WhatsApp > Linked devices > Link with phone number.");
+  console.error("\nNote: This only backs up the bot's local login session. It does not delete your WhatsApp account or chats.");
+}
 
 async function chooseLoginMethod() {
   const rl = readline.createInterface({ input, output });
@@ -18,7 +44,7 @@ async function chooseLoginMethod() {
       const choice = (await rl.question("Select 1 or 2: ")).trim();
       if (choice === "1") return { method: "qr" };
       if (choice === "2") {
-        const phone = (await rl.question("WhatsApp phone number (country code, digits only): ")).replace(/\\D/g, "");
+        const phone = (await rl.question("WhatsApp phone number (country code, digits only): ")).replace(/\D/g, "");
         if (phone.length >= 8 && phone.length <= 15) return { method: "pairing", phone };
         console.log("Invalid phone number. Include country code and digits only.");
         continue;
@@ -72,8 +98,10 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
         if (connection === "open") console.log("✅ WhatsApp connected. SAGA-SAGI is online.");
         if (connection === "close" && !stopped) {
           const code = lastDisconnect?.error?.output?.statusCode;
+          if (code) console.error("Disconnect code:", code, "| Reason:", lastDisconnect?.error?.message || "Unknown");
           if (code === DisconnectReason.loggedOut) {
-            console.error("WhatsApp logged out. Remove .auth only if you want to link again.");
+            console.error("WhatsApp rejected the saved login session.");
+            showRelinkInstructions();
             stopped = true;
             return;
           }
