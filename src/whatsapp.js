@@ -115,6 +115,9 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
         }
         if (connection === "open") {
           console.log(paint("green", "\n  ✅ WHATSAPP CONNECTED — SAGA-SAGI IS ONLINE!"));
+          console.log(paint("brightCyan", "  Hi, I\u0027m Sagi — the smart assistant for guidance and ideas."));
+          console.log(paint("white", "  I\u0027m connected to your WhatsApp. 🌀"));
+          console.log(paint("magenta", "  📸 Follow us: https://instagram.com/cyberix.code"));
           console.log(paint("cyan", "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"));
         }
         if (connection === "close" && !stopped) {
