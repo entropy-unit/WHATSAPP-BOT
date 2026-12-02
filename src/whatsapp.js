@@ -89,6 +89,7 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
     try {
       await verifyLicense(credentials);
       const { version } = await fetchLatestBaileysVersion();
+      const messageStore = new Map();
       socket = makeWASocket({
         version, auth: state, logger,
         printQRInTerminal: false,
@@ -102,7 +103,6 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
       });
       socket.ev.on("creds.update", saveCreds);
       const processedMessageIds = new Set();
-      const messageStore = new Map();
       socket.ev.on("messages.upsert", async ({ messages, type }) => {
         if (type !== "notify" && type !== "append") return;
         for (const message of messages) {
