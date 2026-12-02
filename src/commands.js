@@ -162,8 +162,9 @@ function premiumEndpoint(route) {
   const configured = process.env.LICENSE_API_URL;
   if (!configured) throw new Error("LICENSE_API_URL is not configured.");
   const url = new URL(configured);
-  url.pathname = "/api/" + route;
+  url.pathname = "/api/premium";
   url.search = "";
+  url.searchParams.set("action", route);
   return url;
 }
 
@@ -274,13 +275,13 @@ export async function handleMessage(sock, message, credentials) {
         const key = args[1] || "";
         if (!key) return reply("Usage: .premium activate SAGI-XXXXXXXX-XXXXXXXX");
         try {
-          const result = await premiumApi("premium-activate", credentials, { method: "POST", body: { key } });
+          const result = await premiumApi("activate", credentials, { method: "POST", body: { key } });
           return reply("✨ *SAGI PREMIUM ACTIVATED!*\\nCredits: " + result.credits + " AI replies\\nExpiry: " + (result.expiresAt ? new Date(result.expiresAt).toLocaleString("en-IN") : "Main license expiry"));
         } catch (error) { return reply("⚠️ Premium activation failed: " + error.message); }
       }
       if (action === "status") {
         try {
-          const status = await premiumApi("premium-status", credentials);
+          const status = await premiumApi("status", credentials);
           if (status.owner || status.unlimited) return reply("👑 *OWNER PREMIUM*\\nDeepSeek AI: Unlimited access");
           return reply("✨ *SAGI PREMIUM STATUS*\\nStatus: " + (status.active ? "ACTIVE" : (status.premiumExists ? (status.status || "INACTIVE").toUpperCase() : "NOT ACTIVATED")) + "\\nCredits: " + status.credits + "/50\\nExpiry: " + (status.expiresAt ? new Date(status.expiresAt).toLocaleString("en-IN") : "Same as main license"));
         } catch (error) { return reply("⚠️ Could not check Premium: " + error.message); }
@@ -296,7 +297,7 @@ export async function handleMessage(sock, message, credentials) {
       try {
         const status = credentials ? await premiumApi("premium-status", credentials) : null;
         if (status?.owner || status?.unlimited) {
-          const result = await premiumApi("premium-chat", credentials, { method: "POST", body: { prompt } });
+          const result = await premiumApi("chat", credentials, { method: "POST", body: { prompt } });
           return reply(result.answer + "\\n\\n✨ Premium AI: Unlimited");
         }
         if (status?.premiumExists) {
