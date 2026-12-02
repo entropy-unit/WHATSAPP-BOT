@@ -1,7 +1,7 @@
 import { loadAutoReplies, saveAutoReplies } from "./shared.js";
 
 export async function handleAutoReply(ctx) {
-  const { isCommand, command, args, body, reply } = ctx;
+  const { isCommand, command, args, body, reply, isOwner } = ctx;
   if (isCommand && !["autoreply", "setreply", "delreply", "listreply"].includes(command)) return false;
     if (!isCommand) {
       const settings = await loadAutoReplies();
