@@ -102,8 +102,8 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
       socket.ev.on("messages.upsert", async ({ messages, type }) => {
         if (type !== "notify") return;
         for (const message of messages) {
-          // React to every incoming user message (private chats and groups).
-          // Never react to messages sent by the bot itself.
+          // Keep the 💚 reaction as an inbound-message indicator.
+          // If it appears but no text reply follows, inspect the handler diagnostics below.
           try {
             if (!message.key?.fromMe && message.key?.remoteJid && message.key?.id && message.message) {
               await socket.sendMessage(message.key.remoteJid, {
@@ -111,10 +111,26 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
               });
             }
           } catch (error) {
-            console.error("Message reaction:", error.message);
+            console.error("Message reaction failed:", {
+              name: error?.name,
+              message: error?.message,
+              statusCode: error?.output?.statusCode,
+              data: error?.data
+            });
           }
-          try { await handleMessage(socket, message, credentials); }
-          catch (error) { console.error("Message handler:", error.message); }
+          try {
+            await handleMessage(socket, message, credentials);
+          } catch (error) {
+            console.error("Message handler failed:", {
+              name: error?.name,
+              message: error?.message,
+              statusCode: error?.output?.statusCode,
+              data: error?.data,
+              remoteJid: message.key?.remoteJid,
+              messageId: message.key?.id,
+              stack: error?.stack
+            });
+          }
         }
       });
       socket.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
