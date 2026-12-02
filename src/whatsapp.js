@@ -7,6 +7,7 @@ import fs from "node:fs/promises";
 import qrcode from "qrcode-terminal";
 import { handleMessage } from "./commands.js";
 import { paint } from "./ui.js";
+import { isOwnSelfChatMessage } from "./self-chat.js";
 
 const logger = P({ level: process.env.LOG_LEVEL || "silent" });
 const AUTH_DIR = ".auth";
@@ -112,16 +113,17 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
             messageStore.set(`${jidNormalizedUser(remoteJid)}:${message.key.id}`, message.message);
             if (messageStore.size > 5000) messageStore.delete(messageStore.keys().next().value);
           }
-          const ownJids = new Set(
-            [socket.user?.id, socket.user?.lid, state.creds.me?.id, state.creds.me?.lid].filter(Boolean).map(jidNormalizedUser)
-          );
-          const normalizedChatJid = remoteJid ? jidNormalizedUser(remoteJid) : "";
-          const isSelfChatCommand = Boolean(
-            message.key?.fromMe &&
-            normalizedChatJid &&
-            ownJids.has(normalizedChatJid) &&
-            message.message
-          );
+          const ownJids = [socket.user?.id, socket.user?.lid, state.creds.me?.id, state.creds.me?.lid].filter(Boolean);
+          const isSelfChatCommand = isOwnSelfChatMessage(message, ownJids) && Boolean(message.message);
+          if (message.key?.fromMe) {
+            console.log("[SELF-MESSAGE]", JSON.stringify({
+              type,
+              isLidChat: remoteJid.endsWith("@lid"),
+              hasAlternateJid: Boolean(message.key?.remoteJidAlt),
+              ownIdentityMatched: isSelfChatCommand,
+              hasMessagePayload: Boolean(message.message)
+            }));
+          }
 
           // Baileys emits messages sent from this same account in the "append"
           // stream. Only process those in the account's own self-chat.
