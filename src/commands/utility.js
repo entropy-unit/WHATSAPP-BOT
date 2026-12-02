@@ -2,7 +2,7 @@ import os from "node:os";
 import { startedAt, duration } from "./shared.js";
 
 export async function handleUtility(ctx) {
-  const { command, reply, chat, senderNumber, args } = ctx;
+  const { command, reply, chat, senderNumber, args, body } = ctx;
   if (!["ping", "time", "date", "about", "owner", "support", "status", "uptime", "jid", "coin", "roll", "choose"].includes(command)) return false;
     if (command === "ping") return reply("Pong! 🟢 SAGA-SAGI is responding.");
     if (command === "time") return reply("🕒 " + new Date().toLocaleTimeString("en-IN", { timeZone: process.env.TIME_ZONE || "Asia/Kolkata" }));
