@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { downloadYouTube, branded } from "./shared.js";
 
 export async function handleMedia(ctx) {
   const { command, isOwner, body, chat, reply, sock, message } = ctx;
@@ -23,7 +24,7 @@ export async function handleMedia(ctx) {
       } finally {
         if (media?.dir) await fs.rm(media.dir, { recursive: true, force: true }).catch(() => {});
       }
-      return;
+      return true;
     }
     return true;
   }
