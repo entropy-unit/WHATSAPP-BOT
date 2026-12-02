@@ -271,6 +271,9 @@ export async function handleMessage(sock, message, credentials) {
     }
     if (command === "premium") {
       const action = String(args[0] || "status").toLowerCase();
+      if (action === "status" && !isOwner) {
+        return reply("⛔ .premium status is reserved for the bot owner.");
+      }
       if (!credentials) return reply("⚠️ Premium service is not connected to this bot build.");
       if (action === "activate") {
         const key = args[1] || "";
