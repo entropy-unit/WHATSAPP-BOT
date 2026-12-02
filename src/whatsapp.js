@@ -113,7 +113,7 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
             if (messageStore.size > 5000) messageStore.delete(messageStore.keys().next().value);
           }
           const ownJids = new Set(
-            [socket.user?.id, socket.user?.lid].filter(Boolean).map(jidNormalizedUser)
+            [socket.user?.id, socket.user?.lid, state.creds.me?.id, state.creds.me?.lid].filter(Boolean).map(jidNormalizedUser)
           );
           const normalizedChatJid = remoteJid ? jidNormalizedUser(remoteJid) : "";
           const isSelfChatCommand = Boolean(
