@@ -189,8 +189,15 @@ async function premiumApi(route, credentials, { method = "GET", body = null } = 
 }
 
 export async function handleMessage(sock, message, credentials) {
-  if (!message.message || message.key.fromMe) return;
+  if (!message.message) return;
   const chat = message.key.remoteJid;
+  // Accept commands sent from the bot account to its own WhatsApp chat only.
+  // Ignore the bot's messages in every other chat to prevent loops.
+  if (message.key.fromMe) {
+    const ownNumber = String(sock.user?.id || "").split(":")[0].split("@")[0].replace(/\D/g, "");
+    const chatNumber = String(chat || "").split("@")[0].replace(/\D/g, "");
+    if (!ownNumber || !chatNumber || ownNumber !== chatNumber) return;
+  }
   if (!chat || chat === "status@broadcast") return;
   const body = getText(message).trim();
   if (!body) return;
@@ -281,6 +288,7 @@ export async function handleMessage(sock, message, credentials) {
         } catch (error) { return reply("⚠️ Premium activation failed: " + error.message); }
       }
       if (action === "status") {
+        if (!isOwner) return reply("⛔ Only the bot owner can view Premium status.");
         try {
           const status = await premiumApi("status", credentials);
           if (status.owner || status.unlimited) return reply("👑 *OWNER PREMIUM*\\nDeepSeek AI: Unlimited access");
