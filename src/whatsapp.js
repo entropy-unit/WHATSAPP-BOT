@@ -99,20 +99,52 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
         syncFullHistory: false
       });
       socket.ev.on("creds.update", saveCreds);
+      const processedMessageIds = new Set();
       socket.ev.on("messages.upsert", async ({ messages, type }) => {
-        if (type !== "notify") return;
+        if (type !== "notify" && type !== "append") return;
         for (const message of messages) {
-          // React to every incoming user message (private chats and groups).
-          // Never react to messages sent by the bot itself.
-          try {
-            if (!message.key?.fromMe && message.key?.remoteJid && message.key?.id && message.message) {
-              await socket.sendMessage(message.key.remoteJid, {
+          const remoteJid = message.key?.remoteJid || "";
+          const ownNumber = String(socket.user?.id || "").split(":")[0].split("@")[0].replace(/\\D/g, "");
+          const chatNumber = remoteJid.split(":")[0].split("@")[0].replace(/\\D/g, "");
+          const isSelfChatCommand = Boolean(
+            message.key?.fromMe &&
+            ownNumber &&
+            chatNumber === ownNumber &&
+            message.message
+          );
+
+          // Baileys emits messages sent from this same account in the "append"
+          // stream. Only process those in the account's own self-chat.
+          if (type === "append" && !isSelfChatCommand) continue;
+          if (message.key?.fromMe && !isSelfChatCommand) continue;
+
+          const messageId = message.key?.id ? remoteJid + ":" + message.key.id : "";
+          if (messageId && processedMessageIds.has(messageId)) continue;
+          if (messageId) {
+            processedMessageIds.add(messageId);
+            if (processedMessageIds.size > 2000) {
+              processedMessageIds.delete(processedMessageIds.values().next().value);
+            }
+          }
+
+          const messageText = message.message?.conversation ||
+            message.message?.extendedTextMessage?.text ||
+            message.message?.imageMessage?.caption ||
+            message.message?.videoMessage?.caption ||
+            "";
+          const shouldReact = !message.key?.fromMe ||
+            (isSelfChatCommand && String(messageText).trim().startsWith("."));
+
+          if (shouldReact && remoteJid && message.key?.id && message.message) {
+            try {
+              await socket.sendMessage(remoteJid, {
                 react: { text: "💚", key: message.key }
               });
+            } catch (error) {
+              console.error("Message reaction:", error.message);
             }
-          } catch (error) {
-            console.error("Message reaction:", error.message);
           }
+
           try { await handleMessage(socket, message, credentials); }
           catch (error) { console.error("Message handler:", error.message); }
         }
