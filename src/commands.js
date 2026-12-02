@@ -295,14 +295,14 @@ export async function handleMessage(sock, message, credentials) {
       if (prompt.length > 2000) return reply("⚠️ Prompt is too long. Please keep it under 2,000 characters.");
       await sock.sendMessage(chat, { text: branded("🌸 Sagi is thinking... 💭") }, { quoted: message });
       try {
-        const status = credentials ? await premiumApi("premium-status", credentials) : null;
+        const status = credentials ? await premiumApi("status", credentials) : null;
         if (status?.owner || status?.unlimited) {
           const result = await premiumApi("chat", credentials, { method: "POST", body: { prompt } });
           return reply(result.answer + "\\n\\n✨ Premium AI: Unlimited");
         }
         if (status?.premiumExists) {
           if (!status.active) return reply("⚠️ Your Premium plan is inactive or all 50 credits are used.\\nUse .premium status to check details.");
-          const result = await premiumApi("premium-chat", credentials, { method: "POST", body: { prompt } });
+          const result = await premiumApi("chat", credentials, { method: "POST", body: { prompt } });
           return reply(result.answer + "\\n\\n✨ Premium credits left: " + result.credits + "/50");
         }
         return reply(await askSagi(prompt));
