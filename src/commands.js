@@ -62,16 +62,70 @@ async function saveAutoReplies(data) {
   await fs.rename(temp, AUTOREPLY_FILE);
 }
 
+const SENT_IMAGES_FILE = path.resolve(process.cwd(), "data", "sagi-sent-images.json");
+const MAX_MEDIA_BYTES = 48 * 1024 * 1024;
+
+async function rememberSagiImage(sent) {
+  if (!sent?.key?.id || !sent?.key?.remoteJid) return;
+  try {
+    await fs.mkdir(path.dirname(SENT_IMAGES_FILE), { recursive: true });
+    let records = [];
+    try { records = JSON.parse(await fs.readFile(SENT_IMAGES_FILE, "utf8")); } catch (error) {
+      if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+    }
+    if (!Array.isArray(records)) records = [];
+    records.push({ chat: sent.key.remoteJid, key: sent.key, at: Date.now() });
+    await fs.writeFile(SENT_IMAGES_FILE, JSON.stringify(records.slice(-500), null, 2) + "\n", { mode: 0o600 });
+  } catch (error) {
+    console.error("Could not track sent Sagi image:", error.message);
+  }
+}
+
 async function sendSagiCard(sock, chat, text, quoted) {
   try {
     const image = await fs.readFile(path.join(ASSET_DIR, "sagi.jpg"));
     if (image.length >= 500 * 1024) throw new Error("Sagi image must be under 500 KB");
-    return await sock.sendMessage(chat, { image, caption: branded(text) }, quoted ? { quoted } : {});
+    const sent = await sock.sendMessage(chat, { image, caption: branded(text) }, quoted ? { quoted } : {});
+    await rememberSagiImage(sent);
+    return sent;
   } catch (error) {
     console.error("Sagi image unavailable; sending text fallback:", error.message);
     return await sock.sendMessage(chat, { text: branded(text) }, quoted ? { quoted } : {});
   }
 }
+
+function isYouTubeUrl(value) {
+  try {
+    const url = new URL(value);
+    return ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"].includes(url.hostname.toLowerCase());
+  } catch { return false; }
+}
+
+async function downloadYouTube(query, kind) {
+  const input = /^https?:\/\//i.test(query) ? query : "ytsearch1:" + query;
+  if (/^https?:\/\//i.test(input) && !isYouTubeUrl(input)) throw new Error("Only YouTube URLs are supported.");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sagi-media-"));
+  try {
+    const output = path.join(dir, "sagi.%(ext)s");
+    const common = ["--no-playlist", "--no-warnings", "--no-progress", "--max-filesize", "48M", "-o", output];
+    const format = kind === "audio"
+      ? ["-x", "--audio-format", "mp3", "--audio-quality", "5"]
+      : ["-f", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]", "--merge-output-format", "mp4"];
+    await execFileAsync("yt-dlp", [...common, ...format, input], { timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
+    const files = await fs.readdir(dir);
+    const candidates = files.filter(name => kind === "audio" ? /\.mp3$/i.test(name) : /\.mp4$/i.test(name));
+    if (!candidates.length) throw new Error("YouTube did not provide a supported file under 48 MB.");
+    const file = path.join(dir, candidates[0]);
+    const stat = await fs.stat(file);
+    if (!stat.isFile() || stat.size > MAX_MEDIA_BYTES) throw new Error("Downloaded media is larger than the 48 MB WhatsApp limit.");
+    return { dir, file, size: stat.size };
+  } catch (error) {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+    if (error.code === "ENOENT") throw new Error("yt-dlp is missing. Install yt-dlp and ffmpeg in Termux first.");
+    throw error;
+  }
+}
+
 function branded(text) { return String(text) + WATERMARK; }
 
 
@@ -116,6 +170,10 @@ const menu = [
   "",
   "╭───「 🌸 *SAGI / BASIC* 」───⬣",
   "┃ ▸ .ai prompt — Ask Sagi anything",
+  "┃ ▸ .video YouTube URL — Download video",
+  "┃ ▸ .play name / URL — Find and send video",
+  "┃ ▸ .song name / URL — Find and send audio",
+  "┃ ▸ .clearimage — Delete bot-sent Sagi images (owner)",
   "┃ ▸ .premium activate ID / status — Premium chatbot",
   "┃ ▸ .hi / .hello — Johar greeting",
   "┃ ▸ .menu / .help — Show this menu",
@@ -189,8 +247,15 @@ async function premiumApi(route, credentials, { method = "GET", body = null } = 
 }
 
 export async function handleMessage(sock, message, credentials) {
-  if (!message.message || message.key.fromMe) return;
+  if (!message.message) return;
   const chat = message.key.remoteJid;
+  // Accept commands sent from the bot account to its own WhatsApp chat only.
+  // Ignore the bot's messages in every other chat to prevent loops.
+  if (message.key.fromMe) {
+    const ownNumber = String(sock.user?.id || "").split(":")[0].split("@")[0].replace(/\D/g, "");
+    const chatNumber = String(chat || "").split("@")[0].replace(/\D/g, "");
+    if (!ownNumber || !chatNumber || ownNumber !== chatNumber) return;
+  }
   if (!chat || chat === "status@broadcast") return;
   const body = getText(message).trim();
   if (!body) return;
@@ -281,6 +346,7 @@ export async function handleMessage(sock, message, credentials) {
         } catch (error) { return reply("⚠️ Premium activation failed: " + error.message); }
       }
       if (action === "status") {
+        if (!isOwner) return reply("⛔ Only the bot owner can view Premium status.");
         try {
           const status = await premiumApi("status", credentials);
           if (status.owner || status.unlimited) return reply("👑 *OWNER PREMIUM*\\nDeepSeek AI: Unlimited access");
@@ -411,6 +477,53 @@ export async function handleMessage(sock, message, credentials) {
         const joined = await sock.groupAcceptInvite(code);
         return reply("✅ Group joined successfully.\\nGroup ID: " + joined);
       }
+    }
+    if (command === "clearimage") {
+      if (!isOwner) return reply("⛔ Only the bot owner can clear Sagi images.");
+      let records = [];
+      try {
+        const stored = JSON.parse(await fs.readFile(SENT_IMAGES_FILE, "utf8"));
+        records = Array.isArray(stored) ? stored : [];
+      } catch (error) {
+        if (error.code === "ENOENT") return reply("ℹ️ No tracked Sagi images found.");
+        throw error;
+      }
+      if (!records.length) return reply("ℹ️ No tracked Sagi images found.");
+      let deleted = 0;
+      const remaining = [];
+      for (const record of records) {
+        try {
+          if (!record?.chat || !record?.key?.id || !record?.key?.fromMe) continue;
+          await sock.sendMessage(record.chat, { delete: record.key });
+          deleted++;
+        } catch {
+          remaining.push(record);
+        }
+      }
+      await fs.writeFile(SENT_IMAGES_FILE, JSON.stringify(remaining.slice(-500), null, 2) + "\n", { mode: 0o600 });
+      return reply("🧹 Delete requests sent for " + deleted + " Sagi image(s)." +
+        (remaining.length ? "\n⚠️ " + remaining.length + " image(s) could not be deleted (possibly outside WhatsApp's deletion window)." : "") +
+        "\nNote: only Sagi images tracked after this feature was installed are included.");
+    }
+    if (["video", "play", "song"].includes(command)) {
+      const query = body.slice(command.length + 1).trim();
+      if (!query) return reply("Usage:\n.video YouTube_URL\n.play song/video name or YouTube_URL\n.song song name or YouTube_URL");
+      if (query.length > 300) return reply("⚠️ Search text is too long.");
+      const kind = command === "song" ? "audio" : "video";
+      await reply("⏳ " + (kind === "audio" ? "Finding and preparing the song..." : "Finding and preparing the video..."));
+      let media;
+      try {
+        media = await downloadYouTube(query, kind);
+        const buffer = await fs.readFile(media.file);
+        if (kind === "audio") {
+          await sock.sendMessage(chat, { audio: buffer, mimetype: media.file.endsWith(".mp3") ? "audio/mpeg" : "audio/*", fileName: path.basename(media.file), ptt: false }, { quoted: message });
+        } else {
+          await sock.sendMessage(chat, { video: buffer, mimetype: "video/mp4", caption: branded("🎬 " + path.basename(media.file)) }, { quoted: message });
+        }
+      } finally {
+        if (media?.dir) await fs.rm(media.dir, { recursive: true, force: true }).catch(() => {});
+      }
+      return;
     }
     if (command === "ping") return reply("Pong! 🟢 SAGA-SAGI is responding.");
     if (command === "time") return reply("🕒 " + new Date().toLocaleTimeString("en-IN", { timeZone: process.env.TIME_ZONE || "Asia/Kolkata" }));

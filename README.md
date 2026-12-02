@@ -17,7 +17,7 @@ A license-protected WhatsApp automation bot by **cyberXcode**.
 - Persistent local WhatsApp session in `.auth/`
 - Johar-first welcome in the terminal and an automatic welcome message sent only to the bot's own WhatsApp chat. Roman Santali is the intended default; users may write in Bangla, Hindi, English, or other languages. This is a language/branding preference, not yet an automatic AI translation engine.
 - Instagram watermark (`@cyberix.code`) appended to bot command replies
-- Basic commands: `.hi`, `.hello`, `.menu`, `.help`, `.alive`, `.ping`, `.time`, `.date`, `.about`, `.owner`, `.support`, `.status`, `.uptime`, `.jid` and `.ai` (Sagi's self-introduction and identity card; this is not yet a generative AI chat engine)\n- Owner-managed custom auto-replies: `.setreply`, `.delreply`, `.listreply`, `.autoreply on/off` (saved in local `data/autoreplies.json`)\n- Fun commands: `.coin`, `.roll`, `.choose`\n- Group tools: `.groupinfo`, `.admins`, `.hidetag`, `.invite`, `.revoke`, `.setname`, `.setdesc`, `.tagall`, `.kick`, `.add`, `.promote`, `.demote`, `.open`, `.close`\n- Owner-only GitHub updater: `.update` (requires a Git clone with `origin` configured)
+- Basic commands: `.hi`, `.hello`, `.menu`, `.help`, `.alive`, `.ping`, `.time`, `.date`, `.about`, `.owner`, `.support`, `.status`, `.uptime`, `.jid` and `.ai` (Sagi's self-introduction and identity card; this is not yet a generative AI chat engine)\n- Owner-managed custom auto-replies: `.setreply`, `.delreply`, `.listreply`, `.autoreply on/off` (saved in local `data/autoreplies.json`)\n- Fun commands: `.coin`, `.roll`, `.choose`\n- Group tools: `.groupinfo`, `.admins`, `.hidetag`, `.invite`, `.revoke`, `.setname`, `.setdesc`, `.tagall`, `.kick`, `.add`, `.promote`, `.demote`, `.open`, `.close`\n- YouTube media commands: `.video <YouTube URL>`, `.play <search text or YouTube URL>`, `.song <search text or YouTube URL>` (requires `yt-dlp` and `ffmpeg`; downloads are limited to 48 MB and temporary files are removed after sending)\n- Owner-only `.clearimage` requests deletion of tracked Sagi image messages sent by the bot; WhatsApp time limits apply, and only images sent after this feature is installed are tracked\n- Owner-only GitHub updater: `.update` (requires a Git clone with `origin` configured)
 - Group tools: `.groupinfo`, `.tagall`, `.kick`, `.add`, `.promote`, `.demote`, `.open`, `.close`
 - Automatic reconnect with license verification
 - GitHub Actions Node.js syntax checks
@@ -31,10 +31,11 @@ A license-protected WhatsApp automation bot by **cyberXcode**.
 ## Install — Android Termux
 ```bash
 pkg update -y
-pkg install nodejs-lts git -y
+pkg install nodejs-lts git python python-pip ffmpeg -y
 git clone https://github.com/entropy-unit/WHATSAPP-BOT.git
 cd WHATSAPP-BOT
 npm install
+pip install -U "yt-dlp[default]"
 cp .env.example .env
 npm run check
 npm start
