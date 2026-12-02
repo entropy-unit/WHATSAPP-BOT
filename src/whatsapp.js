@@ -113,7 +113,7 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
           } catch (error) {
             console.error("Message reaction:", error.message);
           }
-          try { await handleMessage(socket, message); }
+          try { await handleMessage(socket, message, credentials); }
           catch (error) { console.error("Message handler:", error.message); }
         }
       });

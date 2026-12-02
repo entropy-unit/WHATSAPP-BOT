@@ -116,6 +116,7 @@ const menu = [
   "",
   "╭───「 🌸 *SAGI / BASIC* 」───⬣",
   "┃ ▸ .ai prompt — Ask Sagi anything",
+  "┃ ▸ .premium activate ID / status — Premium chatbot",
   "┃ ▸ .hi / .hello — Johar greeting",
   "┃ ▸ .menu / .help — Show this menu",
   "┃ ▸ .alive — Online status",
@@ -157,7 +158,37 @@ const menu = [
   "_Bangla, Hindi, English and every language are welcome._"
 ].join("\n");
 
-export async function handleMessage(sock, message) {
+function premiumEndpoint(route) {
+  const configured = process.env.LICENSE_API_URL;
+  if (!configured) throw new Error("LICENSE_API_URL is not configured.");
+  const url = new URL(configured);
+  url.pathname = "/api/premium";
+  url.search = "";
+  url.searchParams.set("action", route);
+  return url;
+}
+
+async function premiumApi(route, credentials, { method = "GET", body = null } = {}) {
+  const url = premiumEndpoint(route);
+  const options = { method, headers: { accept: "application/json" }, signal: AbortSignal.timeout(20000) };
+  if (method === "GET") {
+    url.searchParams.set("phone", credentials.phone);
+    url.searchParams.set("serial", credentials.serial);
+  } else {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify({ phone: credentials.phone, serial: credentials.serial, ...(body || {}) });
+  }
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success !== true) {
+    const error = new Error(data.message || "Premium service returned HTTP " + response.status);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export async function handleMessage(sock, message, credentials) {
   if (!message.message || message.key.fromMe) return;
   const chat = message.key.remoteJid;
   if (!chat || chat === "status@broadcast") return;
@@ -180,7 +211,8 @@ export async function handleMessage(sock, message) {
     if (wait > 0) return;
     cooldowns.set(senderNumber, now);
   }
-  const reply = text => ["menu", "help", "hi", "hello", "alive", "ai"].includes(command)
+  let identityCard = false;
+  const reply = text => (["menu", "help", "hi", "hello", "alive"].includes(command) || (command === "ai" && identityCard))
     ? sendSagiCard(sock, chat, text, message)
     : sock.sendMessage(chat, { text: branded(text) }, { quoted: message });
 
@@ -237,18 +269,48 @@ export async function handleMessage(sock, message) {
       const lines = settings.replies.map((item, index) => (index + 1) + ". " + item.trigger + " → " + item.response);
       return reply("📋 *CUSTOM AUTO-REPLIES* (" + settings.replies.length + "/50)\\nStatus: " + (settings.enabled ? "ON" : "OFF") + "\\n\\n" + lines.join("\\n"));
     }
+    if (command === "premium") {
+      const action = String(args[0] || "status").toLowerCase();
+      if (!credentials) return reply("⚠️ Premium service is not connected to this bot build.");
+      if (action === "activate") {
+        const key = args[1] || "";
+        if (!key) return reply("Usage: .premium activate SAGI-XXXXXXXX-XXXXXXXX");
+        try {
+          const result = await premiumApi("activate", credentials, { method: "POST", body: { key } });
+          return reply("✨ *SAGI PREMIUM ACTIVATED!*\\nCredits: " + result.credits + " AI replies\\nExpiry: " + (result.expiresAt ? new Date(result.expiresAt).toLocaleString("en-IN") : "Main license expiry"));
+        } catch (error) { return reply("⚠️ Premium activation failed: " + error.message); }
+      }
+      if (action === "status") {
+        try {
+          const status = await premiumApi("status", credentials);
+          if (status.owner || status.unlimited) return reply("👑 *OWNER PREMIUM*\\nDeepSeek AI: Unlimited access");
+          return reply("✨ *SAGI PREMIUM STATUS*\\nStatus: " + (status.active ? "ACTIVE" : (status.premiumExists ? (status.status || "INACTIVE").toUpperCase() : "NOT ACTIVATED")) + "\\nCredits: " + status.credits + "/50\\nExpiry: " + (status.expiresAt ? new Date(status.expiresAt).toLocaleString("en-IN") : "Same as main license"));
+        } catch (error) { return reply("⚠️ Could not check Premium: " + error.message); }
+      }
+      return reply("Usage:\\n.premium activate SAGI-XXXXXXXX-XXXXXXXX\\n.premium status");
+    }
     if (command === "ai") {
       let prompt = body.slice(3).trim();
       if (prompt.startsWith("{") && prompt.endsWith("}")) prompt = prompt.slice(1, -1).trim();
-      if (!prompt) return reply("🌸 *Johar! I am Sagi.*\\n\\nAsk me anything like this:\\n.ai Tumi ke?\\n.ai Baha porob keno palon kora hoy?\\n.ai Amake ekta Santali golpo bolo\\n\\nRoman Santali is my default language. You can write in Bangla, Hindi, English, or another language too.");
+      identityCard = /^who\\s+are\\s+you[?.!]*$/i.test(prompt);
+      if (!prompt) return reply("🌸 *Johar! I am Sagi.*\\n\\nAsk me anything like this:\\n.ai Tumi ke?\\n.ai Baha porob keno palon kora hoy?\\n.ai Amake ekta Santali golpo bolo\\n\\nPremium: .premium activate ID | .premium status");
       if (prompt.length > 2000) return reply("⚠️ Prompt is too long. Please keep it under 2,000 characters.");
       await sock.sendMessage(chat, { text: branded("🌸 Sagi is thinking... 💭") }, { quoted: message });
       try {
-        const answer = await askSagi(prompt);
-        return reply(answer);
+        const status = credentials ? await premiumApi("status", credentials) : null;
+        if (status?.owner || status?.unlimited) {
+          const result = await premiumApi("chat", credentials, { method: "POST", body: { prompt } });
+          return reply(result.answer + "\\n\\n✨ Premium AI: Unlimited");
+        }
+        if (status?.premiumExists) {
+          if (!status.active) return reply("⚠️ Your Premium plan is inactive or all 50 credits are used.\\nUse .premium status to check details.");
+          const result = await premiumApi("chat", credentials, { method: "POST", body: { prompt } });
+          return reply(result.answer + "\\n\\n✨ Premium credits left: " + result.credits + "/50");
+        }
+        return reply(await askSagi(prompt));
       } catch (error) {
         console.error("Sagi AI error:", error.message);
-        return reply("⚠️ Sagi could not generate a reply right now. Please try again shortly.");
+        return reply("⚠️ Sagi could not generate a reply right now. " + error.message.slice(0, 180));
       }
     }
     if (["hi", "hello"].includes(command)) return reply("╭━━━〔 🌀 *SAGI SAYS JOHAR* 〕━━━╮\n│ *Johar! 🙏*\n│ Roman Santali is my default language.\n│ Bangla, Hindi, English, and other languages are welcome too. 💚\n╰━━━━━━━━━━━━━━━━━━━━━━━━╯");
@@ -293,7 +355,7 @@ export async function handleMessage(sock, message) {
       if (command === "block" || command === "unblock") {
         let targets = message.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
         if (!targets.length && args[0]) {
-          const number = args[0].replace(/\\D/g, "");
+          const number = args[0].replace(/\D/g, "");
           if (number.length < 7 || number.length > 15) return reply("Usage: .block 919XXXXXXXXX or tag a user.");
           targets = [number + "@s.whatsapp.net"];
         }
@@ -323,7 +385,7 @@ export async function handleMessage(sock, message) {
       }
       if (command === "banuser" || command === "unbanuser") {
         const mentioned = message.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
-        const number = (mentioned[0] || args[0] || "").split("@")[0].replace(/\\D/g, "");
+        const number = (mentioned[0] || args[0] || "").split("@")[0].replace(/\D/g, "");
         if (number.length < 7 || number.length > 15) return reply("Usage: ." + command + " 919XXXXXXXXX (or tag a user)");
         if (number === senderNumber || owners.includes(number)) return reply("⛔ You cannot ban the bot owner.");
         const set = new Set(botSettings.bannedUsers);
@@ -343,7 +405,7 @@ export async function handleMessage(sock, message) {
       }
       if (command === "addgroup") {
         const rawLink = args[0] || "";
-        const match = rawLink.match(/chat\\.whatsapp\\.com\\/([A-Za-z0-9]+)/);
+        const match = rawLink.match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/);
         const code = match ? match[1] : rawLink;
         if (!/^[A-Za-z0-9]{10,}$/.test(code)) return reply("Usage: .addgroup https://chat.whatsapp.com/INVITE_CODE");
         const joined = await sock.groupAcceptInvite(code);
