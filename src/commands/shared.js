@@ -21,7 +21,7 @@ const WATERMARK = "\n\n╭━━━〔 📸 *CYBERXCODE* 〕━━━╮\n│ @c
 const ASSET_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets");
 const AUTOREPLY_FILE = path.resolve(process.cwd(), "data", "autoreplies.json");
 const BOT_SETTINGS_FILE = path.resolve(process.cwd(), "data", "botsettings.json");
-const cooldowns = new Map();
+export const cooldowns = new Map();
 export async function loadBotSettings() {
   try {
     const value = JSON.parse(await fs.readFile(BOT_SETTINGS_FILE, "utf8"));
