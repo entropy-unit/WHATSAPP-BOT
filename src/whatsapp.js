@@ -113,15 +113,25 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
             if (messageStore.size > 5000) messageStore.delete(messageStore.keys().next().value);
           }
           const ownJids = new Set(
-            [socket.user?.id, socket.user?.lid, state.creds.me?.id, state.creds.me?.lid].filter(Boolean).map(jidNormalizedUser)
+            [socket.user?.id, socket.user?.lid, state.creds.me?.id, state.creds.me?.lid]
+              .filter(Boolean).map(jidNormalizedUser)
           );
-          const normalizedChatJid = remoteJid ? jidNormalizedUser(remoteJid) : "";
+          const chatJids = [remoteJid, message.key?.remoteJidAlt]
+            .filter(Boolean).map(jidNormalizedUser);
           const isSelfChatCommand = Boolean(
             message.key?.fromMe &&
-            normalizedChatJid &&
-            ownJids.has(normalizedChatJid) &&
+            chatJids.some(jid => ownJids.has(jid)) &&
             message.message
           );
+          if (message.key?.fromMe) {
+            console.log("[SELF-MESSAGE]", JSON.stringify({
+              type,
+              isLidChat: remoteJid.endsWith("@lid"),
+              hasAlternateJid: Boolean(message.key?.remoteJidAlt),
+              ownIdentityMatched: isSelfChatCommand,
+              hasMessagePayload: Boolean(message.message)
+            }));
+          }
 
           // Baileys emits messages sent from this same account in the "append"
           // stream. Only process those in the account's own self-chat.
