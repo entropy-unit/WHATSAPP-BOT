@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from "@whiskeysockets/baileys";
+import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, jidNormalizedUser, useMultiFileAuthState } from "@whiskeysockets/baileys";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import P from "pino";
@@ -96,20 +96,30 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
         connectTimeoutMs: 60000,
         defaultQueryTimeoutMs: 60000,
         markOnlineOnConnect: false,
-        syncFullHistory: false
+        syncFullHistory: false,
+        emitOwnEvents: true,
+        getMessage: async (key) => messageStore.get(`${jidNormalizedUser(key.remoteJid || "")}:${key.id || ""}`)
       });
       socket.ev.on("creds.update", saveCreds);
       const processedMessageIds = new Set();
+      const messageStore = new Map();
       socket.ev.on("messages.upsert", async ({ messages, type }) => {
         if (type !== "notify" && type !== "append") return;
         for (const message of messages) {
           const remoteJid = message.key?.remoteJid || "";
-          const ownNumber = String(socket.user?.id || "").split(":")[0].split("@")[0].replace(/\D/g, "");
-          const chatNumber = remoteJid.split(":")[0].split("@")[0].replace(/\D/g, "");
+          const messageId = message.key?.id ? remoteJid + ":" + message.key.id : "";
+          if (message.message && message.key?.id) {
+            messageStore.set(`${jidNormalizedUser(remoteJid)}:${message.key.id}`, message.message);
+            if (messageStore.size > 5000) messageStore.delete(messageStore.keys().next().value);
+          }
+          const ownJids = new Set(
+            [socket.user?.id, socket.user?.lid, state.creds.me?.id, state.creds.me?.lid].filter(Boolean).map(jidNormalizedUser)
+          );
+          const normalizedChatJid = remoteJid ? jidNormalizedUser(remoteJid) : "";
           const isSelfChatCommand = Boolean(
             message.key?.fromMe &&
-            ownNumber &&
-            chatNumber === ownNumber &&
+            normalizedChatJid &&
+            ownJids.has(normalizedChatJid) &&
             message.message
           );
 
@@ -118,7 +128,6 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
           if (type === "append" && !isSelfChatCommand) continue;
           if (message.key?.fromMe && !isSelfChatCommand) continue;
 
-          const messageId = message.key?.id ? remoteJid + ":" + message.key.id : "";
           if (messageId && processedMessageIds.has(messageId)) continue;
           if (messageId) {
             processedMessageIds.add(messageId);
