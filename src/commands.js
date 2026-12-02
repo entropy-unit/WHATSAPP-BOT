@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { jidNormalizedUser } from "@whiskeysockets/baileys";
 
 const execFileAsync = promisify(execFile);
 
@@ -249,22 +250,34 @@ async function premiumApi(route, credentials, { method = "GET", body = null } = 
 export async function handleMessage(sock, message, credentials) {
   if (!message.message) return;
   const chat = message.key.remoteJid;
-  // Accept commands sent from the bot account to its own WhatsApp chat only.
+  // Accept messages sent by this account only in its own self-chat.
+  // Compare WhatsApp PN/LID JIDs (including remoteJidAlt), not their digits.
+  const ownJids = new Set(
+    [sock.user?.id, sock.user?.lid].filter(Boolean).map(jidNormalizedUser)
+  );
+  const chatJids = [chat, message.key.remoteJidAlt].filter(Boolean).map(jidNormalizedUser);
+  const isSelfChat = Boolean(
+    message.key.fromMe && chatJids.some(jid => ownJids.has(jid))
+  );
   // Ignore the bot's messages in every other chat to prevent loops.
-  if (message.key.fromMe) {
-    const ownNumber = String(sock.user?.id || "").split(":")[0].split("@")[0].replace(/\D/g, "");
-    const chatNumber = String(chat || "").split("@")[0].replace(/\D/g, "");
-    if (!ownNumber || !chatNumber || ownNumber !== chatNumber) return;
-  }
+  if (message.key.fromMe && !isSelfChat) return;
   if (!chat || chat === "status@broadcast") return;
   const body = getText(message).trim();
   if (!body) return;
   const isCommand = body.startsWith(".");
   const [raw, ...args] = isCommand ? body.slice(1).split(/\s+/) : ["", ""];
   const command = raw.toLowerCase();
-  const sender = message.key.participant || chat;
-  const senderNumber = sender.split("@")[0].replace(/\D/g, "");
-  const isOwner = owners.includes(senderNumber);
+  const sender = isSelfChat
+    ? (sock.user?.id || sock.user?.lid || chat)
+    : (message.key.participant || chat);
+  const selfPhoneJid = isSelfChat
+    ? [sock.user?.id, sock.user?.lid, message.key.remoteJidAlt, chat]
+        .find(jid => typeof jid === "string" && jid.endsWith("@s.whatsapp.net"))
+    : null;
+  const senderNumber = isSelfChat
+    ? (String(selfPhoneJid || "").split("@")[0].split(":")[0].replace(/\D/g, "") || owners[0] || "")
+    : sender.split("@")[0].replace(/\D/g, "");
+  const isOwner = isSelfChat || owners.includes(senderNumber);
   const isGroup = chat.endsWith("@g.us");
   const botSettings = await loadBotSettings();
   if (botSettings.bannedGroups.includes(chat) || botSettings.bannedUsers.includes(senderNumber)) return;
