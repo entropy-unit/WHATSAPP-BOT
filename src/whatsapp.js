@@ -6,6 +6,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import qrcode from "qrcode-terminal";
 import { handleMessage } from "./commands.js";
+import { isOwnSelfChatMessage } from "./self-chat.js";
 import { paint } from "./ui.js";
 
 const logger = P({ level: process.env.LOG_LEVEL || "silent" });
@@ -112,15 +113,9 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
             messageStore.set(`${jidNormalizedUser(remoteJid)}:${message.key.id}`, message.message);
             if (messageStore.size > 5000) messageStore.delete(messageStore.keys().next().value);
           }
-          const ownJids = new Set(
-            [socket.user?.id, socket.user?.lid, state.creds.me?.id, state.creds.me?.lid].filter(Boolean).map(jidNormalizedUser)
-          );
-          const normalizedChatJid = remoteJid ? jidNormalizedUser(remoteJid) : "";
+          const ownJids = [socket.user?.id, socket.user?.lid, state.creds.me?.id, state.creds.me?.lid];
           const isSelfChatCommand = Boolean(
-            message.key?.fromMe &&
-            normalizedChatJid &&
-            ownJids.has(normalizedChatJid) &&
-            message.message
+            message.message && isOwnSelfChatMessage(message, ownJids)
           );
 
           // Baileys emits messages sent from this same account in the "append"
@@ -154,7 +149,7 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
             }
           }
 
-          try { await handleMessage(socket, message, credentials); }
+          try { await handleMessage(socket, message, credentials, isSelfChatCommand); }
           catch (error) { console.error("Message handler:", error.message); }
         }
       });
