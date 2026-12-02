@@ -102,7 +102,22 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
       socket.ev.on("messages.upsert", async ({ messages, type }) => {
         if (type !== "notify") return;
         for (const message of messages) {
-          // Process the incoming message first; do not send unsolicited reactions.
+          // Keep the 💚 reaction as an inbound-message indicator.
+          // If it appears but no text reply follows, inspect the handler diagnostics below.
+          try {
+            if (!message.key?.fromMe && message.key?.remoteJid && message.key?.id && message.message) {
+              await socket.sendMessage(message.key.remoteJid, {
+                react: { text: "💚", key: message.key }
+              });
+            }
+          } catch (error) {
+            console.error("Message reaction failed:", {
+              name: error?.name,
+              message: error?.message,
+              statusCode: error?.output?.statusCode,
+              data: error?.data
+            });
+          }
           try {
             await handleMessage(socket, message, credentials);
           } catch (error) {
