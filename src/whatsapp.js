@@ -104,8 +104,8 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
         if (type !== "notify" && type !== "append") return;
         for (const message of messages) {
           const remoteJid = message.key?.remoteJid || "";
-          const ownNumber = String(socket.user?.id || "").split(":")[0].split("@")[0].replace(/\\D/g, "");
-          const chatNumber = remoteJid.split(":")[0].split("@")[0].replace(/\\D/g, "");
+          const ownNumber = String(socket.user?.id || "").split(":")[0].split("@")[0].replace(/\D/g, "");
+          const chatNumber = remoteJid.split(":")[0].split("@")[0].replace(/\D/g, "");
           const isSelfChatCommand = Boolean(
             message.key?.fromMe &&
             ownNumber &&
