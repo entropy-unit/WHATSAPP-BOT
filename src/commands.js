@@ -506,6 +506,7 @@ export async function handleMessage(sock, message, credentials) {
         "\nNote: only Sagi images tracked after this feature was installed are included.");
     }
     if (["video", "play", "song"].includes(command)) {
+      if (!isOwner) return reply("⛔ Only the bot owner can use YouTube download commands.");
       const query = body.slice(command.length + 1).trim();
       if (!query) return reply("Usage:\n.video YouTube_URL\n.play song/video name or YouTube_URL\n.song song name or YouTube_URL");
       if (query.length > 300) return reply("⚠️ Search text is too long.");
