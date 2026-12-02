@@ -60,7 +60,7 @@ Edit `.env` for the license API and other settings. During first WhatsApp linkin
 | `LICENSE_API_URL` | License verification endpoint |
 | `LICENSE_CHECK_INTERVAL_MS` | Recheck interval; minimum 60 seconds |
 | `USE_PAIRING_CODE` | `true` for pairing code, otherwise QR |
-| `BOT_OWNER_NUMBERS` | Comma-separated owner phone numbers for owner-level group commands |
+| `BOT_OWNER_NUMBERS` | Required comma-separated owner phone numbers (digits with country code); controls owner-only commands including YouTube downloads |
 | `TIME_ZONE` | Time zone used by date/time commands |
 | `LOG_LEVEL` | Pino logging level |
 
