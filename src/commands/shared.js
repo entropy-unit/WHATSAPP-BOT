@@ -22,6 +22,31 @@ const ASSET_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const AUTOREPLY_FILE = path.resolve(process.cwd(), "data", "autoreplies.json");
 const BOT_SETTINGS_FILE = path.resolve(process.cwd(), "data", "botsettings.json");
 export const cooldowns = new Map();
+
+const fileQueues = new Map();
+async function withFileQueue(file, task) {
+  const previous = fileQueues.get(file) || Promise.resolve();
+  let release;
+  const current = new Promise(resolve => { release = resolve; });
+  fileQueues.set(file, current);
+  await previous;
+  try {
+    return await task();
+  } finally {
+    release();
+    if (fileQueues.get(file) === current) fileQueues.delete(file);
+  }
+}
+async function writeJsonAtomic(file, value) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const temp = file + "." + process.pid + "." + Date.now() + ".tmp";
+  try {
+    await fs.writeFile(temp, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
+    await fs.rename(temp, file);
+  } finally {
+    await fs.rm(temp, { force: true }).catch(() => {});
+  }
+}
 export async function loadBotSettings() {
   try {
     const value = JSON.parse(await fs.readFile(BOT_SETTINGS_FILE, "utf8"));
@@ -37,10 +62,7 @@ export async function loadBotSettings() {
   }
 }
 export async function saveBotSettings(settings) {
-  await fs.mkdir(path.dirname(BOT_SETTINGS_FILE), { recursive: true });
-  const temp = BOT_SETTINGS_FILE + ".tmp";
-  await fs.writeFile(temp, JSON.stringify(settings, null, 2) + "\n", { mode: 0o600 });
-  await fs.rename(temp, BOT_SETTINGS_FILE);
+  return withFileQueue(BOT_SETTINGS_FILE, () => writeJsonAtomic(BOT_SETTINGS_FILE, settings));
 }
 
 export async function loadAutoReplies() {
@@ -56,10 +78,7 @@ export async function loadAutoReplies() {
   }
 }
 export async function saveAutoReplies(data) {
-  await fs.mkdir(path.dirname(AUTOREPLY_FILE), { recursive: true });
-  const temp = AUTOREPLY_FILE + ".tmp";
-  await fs.writeFile(temp, JSON.stringify(data, null, 2) + "\n", { mode: 0o600 });
-  await fs.rename(temp, AUTOREPLY_FILE);
+  return withFileQueue(AUTOREPLY_FILE, () => writeJsonAtomic(AUTOREPLY_FILE, data));
 }
 
 export const SENT_IMAGES_FILE = path.resolve(process.cwd(), "data", "sagi-sent-images.json");
@@ -68,14 +87,15 @@ const MAX_MEDIA_BYTES = 48 * 1024 * 1024;
 async function rememberSagiImage(sent) {
   if (!sent?.key?.id || !sent?.key?.remoteJid) return;
   try {
-    await fs.mkdir(path.dirname(SENT_IMAGES_FILE), { recursive: true });
-    let records = [];
-    try { records = JSON.parse(await fs.readFile(SENT_IMAGES_FILE, "utf8")); } catch (error) {
-      if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
-    }
-    if (!Array.isArray(records)) records = [];
-    records.push({ chat: sent.key.remoteJid, key: sent.key, at: Date.now() });
-    await fs.writeFile(SENT_IMAGES_FILE, JSON.stringify(records.slice(-500), null, 2) + "\n", { mode: 0o600 });
+    await withFileQueue(SENT_IMAGES_FILE, async () => {
+      let records = [];
+      try { records = JSON.parse(await fs.readFile(SENT_IMAGES_FILE, "utf8")); } catch (error) {
+        if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+      }
+      if (!Array.isArray(records)) records = [];
+      records.push({ chat: sent.key.remoteJid, key: sent.key, at: Date.now() });
+      await writeJsonAtomic(SENT_IMAGES_FILE, records.slice(-500));
+    });
   } catch (error) {
     console.error("Could not track sent Sagi image:", error.message);
   }
