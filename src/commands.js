@@ -353,7 +353,7 @@ export async function handleMessage(sock, message, credentials) {
       if (command === "block" || command === "unblock") {
         let targets = message.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
         if (!targets.length && args[0]) {
-          const number = args[0].replace(/\\D/g, "");
+          const number = args[0].replace(/\D/g, "");
           if (number.length < 7 || number.length > 15) return reply("Usage: .block 919XXXXXXXXX or tag a user.");
           targets = [number + "@s.whatsapp.net"];
         }
@@ -383,7 +383,7 @@ export async function handleMessage(sock, message, credentials) {
       }
       if (command === "banuser" || command === "unbanuser") {
         const mentioned = message.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
-        const number = (mentioned[0] || args[0] || "").split("@")[0].replace(/\\D/g, "");
+        const number = (mentioned[0] || args[0] || "").split("@")[0].replace(/\D/g, "");
         if (number.length < 7 || number.length > 15) return reply("Usage: ." + command + " 919XXXXXXXXX (or tag a user)");
         if (number === senderNumber || owners.includes(number)) return reply("⛔ You cannot ban the bot owner.");
         const set = new Set(botSettings.bannedUsers);
@@ -403,7 +403,7 @@ export async function handleMessage(sock, message, credentials) {
       }
       if (command === "addgroup") {
         const rawLink = args[0] || "";
-        const match = rawLink.match(/chat\\.whatsapp\\.com\\/([A-Za-z0-9]+)/);
+        const match = rawLink.match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/);
         const code = match ? match[1] : rawLink;
         if (!/^[A-Za-z0-9]{10,}$/.test(code)) return reply("Usage: .addgroup https://chat.whatsapp.com/INVITE_CODE");
         const joined = await sock.groupAcceptInvite(code);
