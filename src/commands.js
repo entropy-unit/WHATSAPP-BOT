@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { execFileAsync, startedAt, owners, getText, duration, loadBotSettings, saveBotSettings, loadAutoReplies, saveAutoReplies, SENT_IMAGES_FILE, sendSagiCard, downloadYouTube, branded } from "./commands/shared.js";
+import { execFileAsync, cooldowns, owners, getText, duration, loadBotSettings, saveBotSettings, loadAutoReplies, saveAutoReplies, SENT_IMAGES_FILE, sendSagiCard, downloadYouTube, branded } from "./commands/shared.js";
 import { askSagi } from "./commands/ai.js";
 import { menu } from "./commands/menu.js";
 import { premiumApi } from "./commands/premium.js";
