@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
-    "check": "node --check src/index.js && node --check src/license.js && node --check src/whatsapp.js && node --check src/commands.js && node --check src/commands/shared.js && node --check src/commands/ai.js && node --check src/commands/menu.js && node --check src/commands/premium.js && node --check src/self-chat.js",
+    "check": "node --check src/index.js && node --check src/license.js && node --check src/whatsapp.js && node --check src/commands.js && node --check src/commands/shared.js && node --check src/commands/ai.js && node --check src/commands/menu.js && node --check src/commands/premium.js && node --check src/self-chat.js && node --check src/commands/auto-reply.js && node --check src/commands/media.js && node --check src/commands/utility.js",
     "test": "node --test"
   },
   "engines": {
