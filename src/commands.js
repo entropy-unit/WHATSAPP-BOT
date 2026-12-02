@@ -110,12 +110,10 @@ async function downloadYouTube(query, kind) {
     const common = ["--no-playlist", "--no-warnings", "--no-progress", "--max-filesize", "48M", "-o", output];
     const format = kind === "audio"
       ? ["-x", "--audio-format", "mp3", "--audio-quality", "5"]
-      : ["-f", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b", "--merge-output-format", "mp4"];
+      : ["-f", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]", "--merge-output-format", "mp4"];
     await execFileAsync("yt-dlp", [...common, ...format, input], { timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
     const files = await fs.readdir(dir);
-    const candidates = files.filter(name => kind === "audio"
-      ? /\.(mp3|m4a|opus|webm)$/i.test(name)
-      : /\.(mp4|mkv|webm)$/i.test(name));
+    const candidates = files.filter(name => kind === "audio" ? /\.mp3$/i.test(name) : /\.mp4$/i.test(name));
     if (!candidates.length) throw new Error("YouTube did not provide a supported file under 48 MB.");
     const file = path.join(dir, candidates[0]);
     const stat = await fs.stat(file);
