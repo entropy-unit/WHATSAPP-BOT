@@ -211,7 +211,8 @@ export async function handleMessage(sock, message, credentials) {
     if (wait > 0) return;
     cooldowns.set(senderNumber, now);
   }
-  const reply = text => ["menu", "help", "hi", "hello", "alive", "ai"].includes(command)
+  let identityCard = false;
+  const reply = text => (["menu", "help", "hi", "hello", "alive"].includes(command) || (command === "ai" && identityCard))
     ? sendSagiCard(sock, chat, text, message)
     : sock.sendMessage(chat, { text: branded(text) }, { quoted: message });
 
@@ -291,6 +292,7 @@ export async function handleMessage(sock, message, credentials) {
     if (command === "ai") {
       let prompt = body.slice(3).trim();
       if (prompt.startsWith("{") && prompt.endsWith("}")) prompt = prompt.slice(1, -1).trim();
+      identityCard = /^who\\s+are\\s+you[?.!]*$/i.test(prompt);
       if (!prompt) return reply("🌸 *Johar! I am Sagi.*\\n\\nAsk me anything like this:\\n.ai Tumi ke?\\n.ai Baha porob keno palon kora hoy?\\n.ai Amake ekta Santali golpo bolo\\n\\nPremium: .premium activate ID | .premium status");
       if (prompt.length > 2000) return reply("⚠️ Prompt is too long. Please keep it under 2,000 characters.");
       await sock.sendMessage(chat, { text: branded("🌸 Sagi is thinking... 💭") }, { quoted: message });
