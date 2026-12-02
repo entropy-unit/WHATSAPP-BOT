@@ -31,10 +31,11 @@ A license-protected WhatsApp automation bot by **cyberXcode**.
 ## Install — Android Termux
 ```bash
 pkg update -y
-pkg install nodejs-lts git yt-dlp ffmpeg -y
+pkg install nodejs-lts git python python-pip ffmpeg -y
 git clone https://github.com/entropy-unit/WHATSAPP-BOT.git
 cd WHATSAPP-BOT
 npm install
+pip install -U "yt-dlp[default]"
 cp .env.example .env
 npm run check
 npm start
