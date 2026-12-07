@@ -77,6 +77,8 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
   let socket;
   let reconnectTimer;
   let reconnecting = false;
+  // Send the self-chat welcome once per running bot session, not on every reconnect.
+  let welcomeSent = false;
 
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const login = state.creds.registered ? { method: "existing" } : await chooseLoginMethod();
@@ -187,8 +189,10 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
             "🔗 " + INSTAGRAM_URL,
             "╰━━━━━━━━━━━━━━━━━━━━━━╯"
           ].join("\n");
-          try {
-            const selfJid = socket.user?.id;
+          if (!welcomeSent) {
+            welcomeSent = true;
+            try {
+              const selfJid = socket.user?.id;
             if (selfJid) {
               try {
                 const image = await fs.readFile(path.resolve("assets/sagi.jpg"));
@@ -202,8 +206,10 @@ export async function startWhatsApp({ credentials, verifyLicense }) {
             } else {
               console.error(paint("yellow", "  ⚠️ Could not find your WhatsApp JID; self-message was not sent."));
             }
-          } catch (error) {
-            console.error(paint("yellow", "  ⚠️ WhatsApp connected, but the self-welcome message failed: " + error.message));
+            } catch (error) {
+              welcomeSent = false; // Retry only if the first send failed.
+              console.error(paint("yellow", "  ⚠️ WhatsApp connected, but the self-welcome message failed: " + error.message));
+            }
           }
         }
         if (connection === "close" && !stopped) {
