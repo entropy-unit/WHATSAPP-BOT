@@ -1,6 +1,10 @@
 {
-  "name":"saga-sagi-whatsapp-bot","version":"0.1.0","private":true,"type":"module",
-  "description":"SAGA-SAGI WhatsApp assistant by cyberXcode","engines":{"node":">=20"},
-  "scripts":{"start":"node index.js","check":"node --check index.js && node --check config.js"},
-  "dependencies":{"@whiskeysockets/baileys":"^6.7.18","dotenv":"^16.4.7"}
+  "name": "saga-sagi-whatsapp-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SAGA-SAGI WhatsApp assistant by cyberXcode",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node index.js", "check": "node --check index.js && node --check config.js && node --check src/launcher.js" },
+  "dependencies": { "@whiskeysockets/baileys": "^6.7.18", "dotenv": "^16.4.7" }
 }
