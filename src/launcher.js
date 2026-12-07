@@ -12,7 +12,7 @@ const AUDIENCE = "saga-sagi-whatsapp-launcher";
 // Replace this with the PUBLIC key generated for the backend.
 // Never put the private key in this project or in GitHub.
 const PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAIbFsBCwGNQ4C7IrFgxkPJgh6SfdFSBWA/sqMtPAy5MQ=
+MCowBQYDK2VwAyEArDzvzWwjYwa+9U603Pgxg+F7MY1BNMg5Hyk9KTBKYeA=
 -----END PUBLIC KEY-----`;
 
 const themes = [
