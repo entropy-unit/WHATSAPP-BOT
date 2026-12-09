@@ -45,7 +45,9 @@ async function refreshToken(force = false) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.success !== true || !data.token) {
-      throw new Error(data.message || "License token refresh failed");
+      const error = new Error(data.message || "License token refresh failed");
+      error.status = response.status;
+      throw error;
     }
 
     const expiresAt = getTokenExpiry(data.token);
@@ -134,5 +136,7 @@ export async function premiumRequest(action, userPhone, prompt = "") {
 }
 
 export async function validateLicenseSession() {
-  return refreshToken();
+  // Force a fresh server check so revoked/expired main licenses are detected
+  // even while the currently cached launcher token has not yet expired.
+  return refreshToken(true);
 }
