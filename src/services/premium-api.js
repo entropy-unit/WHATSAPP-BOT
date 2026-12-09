@@ -40,23 +40,36 @@ export function initializePremiumApi(auth) {
 export async function premiumRequest(action, userPhone, prompt = "") {
   if (!session) throw new Error("Premium API is not initialized");
   const token = await refreshToken();
-  const response = await fetch(PREMIUM_URL, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json",
-      authorization: "Bearer " + token
-    },
-    body: JSON.stringify({
+  const headers = {
+    accept: "application/json",
+    authorization: "Bearer " + token
+  };
+  let url = PREMIUM_URL;
+  const options = {
+    method: action === "status" ? "GET" : "POST",
+    headers,
+    cache: "no-store",
+    signal: AbortSignal.timeout(action === "image" ? 150_000 : 60_000)
+  };
+  if (action === "status") {
+    const query = new URLSearchParams({
+      action,
+      phone: session.phone,
+      serial: session.serial,
+      userPhone: String(userPhone || "")
+    });
+    url += "?" + query.toString();
+  } else {
+    headers["content-type"] = "application/json";
+    options.body = JSON.stringify({
       action,
       phone: session.phone,
       serial: session.serial,
       userPhone,
       prompt
-    }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(action === "image" ? 150_000 : 60_000)
-  });
+    });
+  }
+  const response = await fetch(url, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.success !== true) {
     throw new Error(data.message || "SAGA-SAGI API request failed (HTTP " + response.status + ")");
