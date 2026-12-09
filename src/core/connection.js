@@ -60,7 +60,8 @@ export async function startConnection(auth) {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const loggedOut = statusCode === DisconnectReason.loggedOut;
         console.error("WhatsApp connection closed:", statusCode || "unknown");
-        if (licenseBlocked) return;\n        if (loggedOut) {
+        if (licenseBlocked) return;
+        if (loggedOut) {
           console.error("WhatsApp logged out. Existing .auth data was kept; relink the device to reconnect.");
           return;
         }
