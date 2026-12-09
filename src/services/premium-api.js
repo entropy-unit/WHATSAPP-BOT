@@ -76,3 +76,7 @@ export async function premiumRequest(action, userPhone, prompt = "") {
   }
   return data;
 }
+
+export async function validateLicenseSession() {
+  return refreshToken();
+}
