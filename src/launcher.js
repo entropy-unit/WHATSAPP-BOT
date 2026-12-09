@@ -4,6 +4,7 @@ import { createHash, randomUUID, createPublicKey, verify } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { startConnection } from "./core/connection.js";
 
 const API_URL = (process.env.SAGI_LICENSE_API || "https://sagi-whatsapp-bot.vercel.app/api/launcher-authorize").replace(/\/$/, "");
 const ISSUER = "https://sagi-whatsapp-bot.vercel.app";
@@ -74,7 +75,7 @@ async function authorize(phone, serial, deviceId) {
       throw new Error(data.message || "License authorization failed (HTTP " + response.status + ").");
     }
     const claims = verifyToken(data.token, phone, deviceId);
-    return { user: data.user || {}, claims };
+    return { user: data.user || {}, claims, token: data.token };
   } finally {
     clearTimeout(timeout);
   }
@@ -113,9 +114,12 @@ export async function launch() {
     console.log("  [2] Pairing Code");
     const choice = await ask(rl, "\n  Select 1 or 2: ");
     if (!["1", "2"].includes(choice)) throw new Error("Invalid choice. Run npm start and select 1 or 2.");
+    rl.close();
     console.log("\n  \x1b[33m✔ Login method selected: " + (choice === "1" ? "QR Code" : "Pairing Code") + reset);
-    console.log("  WhatsApp connection module is not enabled yet. No QR/pairing code has been generated.");
-    console.log("  Your authorization passed; next step is wiring the Baileys connection flow.");
+    await startConnection({
+      phone, serial, deviceId, token: result.token,
+      loginMethod: choice === "1" ? "qr" : "pairing"
+    });
   } catch (error) {
     fail(error.name === "AbortError" ? "Server request timed out. Check your internet and try again." : error.message);
     console.log(dim + "  WhatsApp connection remains locked. Your saved session files are not touched." + reset);
