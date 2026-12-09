@@ -46,6 +46,25 @@ export async function startConnection(auth) {
       if (connection === "open") {
         reconnecting = false;
         console.log("\n✅ SAGA-SAGI WhatsApp connected.");
+
+        if (licenseCheckTimer) clearInterval(licenseCheckTimer);
+        licenseCheckTimer = setInterval(async () => {
+          if (licenseBlocked) return;
+          try {
+            await validateLicenseSession();
+          } catch (error) {
+            console.error("Periodic license check failed:", error.message);
+            // A server/network outage is not proof that the license is invalid.
+            // Retry on the next interval; stop only on an explicit auth rejection.
+            if ([400, 401, 403].includes(Number(error.status))) {
+              licenseBlocked = true;
+              clearInterval(licenseCheckTimer);
+              licenseCheckTimer = null;
+              console.error("Main license is invalid, expired, or revoked. WhatsApp is stopping; .auth data is preserved.");
+              sock.end(new Error("Main license is no longer valid"));
+            }
+          }
+        }, 4 * 60 * 1000);
         if (!welcomeSent) {
           welcomeSent = true;
           const self = ownJid(sock);
@@ -57,6 +76,10 @@ export async function startConnection(auth) {
         }
       }
       if (connection === "close") {
+        if (licenseCheckTimer) {
+          clearInterval(licenseCheckTimer);
+          licenseCheckTimer = null;
+        }
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const loggedOut = statusCode === DisconnectReason.loggedOut;
         console.error("WhatsApp connection closed:", statusCode || "unknown");
