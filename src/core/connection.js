@@ -6,11 +6,13 @@ import qrcode from "qrcode-terminal";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { handleMessage } from "./handler.js";
-import { initializePremiumApi } from "../services/premium-api.js";
+import { initializePremiumApi, validateLicenseSession } from "../services/premium-api.js";
 
 let reconnecting = false;
 let welcomeSent = false;
 let activeSocket = null;
+let licenseBlocked = false;
+let licenseCheckTimer = null;
 
 function ownJid(sock) {
   const id = String(sock.user?.id || "");
@@ -58,7 +60,7 @@ export async function startConnection(auth) {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const loggedOut = statusCode === DisconnectReason.loggedOut;
         console.error("WhatsApp connection closed:", statusCode || "unknown");
-        if (loggedOut) {
+        if (licenseBlocked) return;\n        if (loggedOut) {
           console.error("WhatsApp logged out. Existing .auth data was kept; relink the device to reconnect.");
           return;
         }
