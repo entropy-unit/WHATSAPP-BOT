@@ -4,7 +4,16 @@
   "private": true,
   "type": "module",
   "description": "SAGA-SAGI WhatsApp assistant by cyberXcode",
-  "engines": { "node": ">=20" },
-  "scripts": { "start": "node index.js", "check": "node --check index.js && node --check config.js && node --check src/launcher.js" },
-  "dependencies": { "@whiskeysockets/baileys": "^6.7.18", "dotenv": "^16.4.7" }
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "check": "node --check index.js && node --check config.js && node --check src/launcher.js && node --check src/core/connection.js && node --check src/core/handler.js && node --check src/services/premium-api.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.18",
+    "dotenv": "^16.4.7",
+    "qrcode-terminal": "^0.12.0"
+  }
 }
