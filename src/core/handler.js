@@ -34,7 +34,7 @@ function makeOwnerCheck(auth) {
   return function isOwner(msg) {
     if (msg.key.fromMe && ALLOW_SELF) return true;
     if (!ownerPhone) return false;
-    const sender = getSender(msg).replace(/\\D/g, '');
+    const sender = senderPhoneFromMessage(msg);
     return sender === ownerPhone;
   };
 }
