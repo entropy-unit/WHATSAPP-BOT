@@ -2,9 +2,10 @@ const chalk = require('chalk');
 const { getCommand, loadCommands } = require('./loader');
 const { sendReply } = require('../utils/stylish');
 const db = require('../utils/db');
+const { premiumRequest, senderPhoneFromMessage } = require('../services/premium-api');
 
 const DEFAULT_PREFIX = process.env.CMD_PREFIX || '.';
-const ALLOW_SELF = process.env.ALLOW_SELF === 'true';
+const ALLOW_SELF = process.env.ALLOW_SELF !== 'false';
 const startTime = Date.now();
 
 function extractText(msg) {
@@ -33,8 +34,8 @@ function makeOwnerCheck(auth) {
   return function isOwner(msg) {
     if (msg.key.fromMe && ALLOW_SELF) return true;
     if (!ownerPhone) return false;
-    const sender = getSender(msg);
-    return sender === ownerPhone || sender.includes(ownerPhone);
+    const sender = getSender(msg).replace(/\\D/g, '');
+    return sender === ownerPhone;
   };
 }
 
@@ -66,19 +67,14 @@ async function handleMessage(sock, msg, auth = {}) {
       const chatbotOn = db.get(`chatbot_${jid}`, false);
       if (chatbotOn && !msg.key.fromMe) {
         try {
-          const axios = require('axios');
-          const API_BASE = 'https://sagi-whatsapp-bot.vercel.app/api';
-          const botPhone = auth.phone;
-          const serial = auth.serial;
-          const userPhone = getSender(msg);
-          
-          if (botPhone && serial) {
-            console.log(chalk.cyan('[chatbot] Auto-replying...'));
-            const { data } = await axios.post(`${API_BASE}/premium?action=chat`, {
-              phone: botPhone, serial, userPhone, prompt: text, userName: db.get(`chatbot_name_${jid}`, 'SAGI')
+          const userPhone = senderPhoneFromMessage(msg);
+          if (auth.phone && auth.serial && userPhone) {
+            console.log(chalk.cyan('[chatbot] Auto-replying through authenticated Premium API...'));
+            const data = await premiumRequest('chat', userPhone, text, {
+              userName: db.get(`chatbot_name_${jid}`, 'SAGI')
             });
-            if (data.success) {
-               await sock.sendMessage(jid, { text: data.answer }, { quoted: msg });
+            if (data.answer) {
+              await sock.sendMessage(jid, { text: data.answer }, { quoted: msg });
             }
           }
         } catch (e) {
