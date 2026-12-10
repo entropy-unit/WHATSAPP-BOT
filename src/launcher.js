@@ -1,130 +1,273 @@
-import readline from "node:readline/promises";
-import { stdin, stdout } from "node:process";
-import { createHash, randomUUID, createPublicKey, verify } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { startConnection } from "./core/connection.js";
+// =====================================================
+//  SAGI — THE ADVANCE WHATSAPP BOT
+//  Premium Build by cyberXcode (@cyberix.code)
+// =====================================================
+require('dotenv').config({ override: true });
 
-const API_URL = (process.env.SAGI_LICENSE_API || "https://sagi-whatsapp-bot.vercel.app/api/launcher-authorize").replace(/\/$/, "");
-const ISSUER = "https://sagi-whatsapp-bot.vercel.app";
-const AUDIENCE = "saga-sagi-whatsapp-launcher";
+const axios          = require('axios');
+const chalk          = require('chalk');
+const ora            = require('ora');
+const figlet         = require('figlet');
+const boxen          = require('boxen');
+const gradient       = require('gradient-string');
+const chalkAnimation = require('chalk-animation');
+const readline       = require('readline');
+const os             = require('os');
+const crypto         = require('crypto');
 
-// Replace this with the PUBLIC key generated for the backend.
-// Never put the private key in this project or in GitHub.
-const PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEArDzvzWwjYwa+9U603Pgxg+F7MY1BNMg5Hyk9KTBKYeA=
------END PUBLIC KEY-----`;
+const BOT_NAME    = 'SAGI';
+const BOT_TAGLINE = 'the advance whatsapp bot';
+const AUTHOR      = 'cyberXcode';
+const INSTAGRAM   = 'cyberix.code';
+const VERSION     = '1.0.0';
+const API_BASE    = 'https://sagi-whatsapp-bot.vercel.app';
 
-const themes = [
-  { c: "\x1b[36m", a: "╔══════════════════════════════════════╗\n║              S A G I                 ║\n╚══════════════════════════════════════╝" },
-  { c: "\x1b[35m", a: "   ███████╗  █████╗   ██████╗ ██╗\n   ██╔════╝ ██╔══██╗ ██╔════╝ ██║\n   ███████╗ ███████║ ██║  ███╗██║\n   ╚════██║ ██╔══██║ ██║   ██║██║\n   ███████║ ██║  ██║ ╚██████╔╝██║\n   ╚══════╝ ╚═╝  ╚═╝  ╚═════╝ ╚═╝" },
-  { c: "\x1b[32m", a: "╭──────────────────────────────────────╮\n│   ✦ S A G I  •  C Y B E R X C O D E  │\n╰──────────────────────────────────────╯" },
-  { c: "\x1b[33m", a: "Ｓ Ａ Ｇ Ｉ\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" }
+const RGB_PALETTES = [
+  ['#ff00cc', '#3333ff', '#00ffff', '#ff00cc'],
+  ['#ff0000', '#ffff00', '#00ff00', '#0000ff'],
+  ['#ff7f00', '#ffff00', '#00ff7f', '#007fff'],
+  ['#ff1493', '#7fff00', '#00bfff', '#ff4500'],
+  ['#9400d3', '#00fa9a', '#ffd700', '#ff69b4'],
 ];
-const reset = "\x1b[0m", bold = "\x1b[1m", dim = "\x1b[2m";
+
+const ANIMATIONS = ['rainbow', 'pulse', 'glitch', 'karaoke', 'neon'];
+const EMOJIS     = ['🚀⚡🔥', '💎✨🌟', '🧠⚙️💫', '👾🎯⚡', '🌈🛰️💥'];
+const TAGLINES   = [
+  'THE ADVANCE WHATSAPP BOT',
+  'POWERED BY CYBERXCODE',
+  'PREMIUM · SECURE · BLAZING FAST',
+  'NEXT-GEN WHATSAPP AUTOMATION',
+  'BUILT FOR THE BOLD',
+];
+
+const pick  = (a) => a[Math.floor(Math.random() * a.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const hash = (v) => createHash("sha256").update(String(v)).digest("hex");
-const b64url = (v) => Buffer.from(v).toString("base64url");
-const fail = (message) => { console.log("\n\x1b[31m✖ " + message + reset); };
 
-async function getDeviceId() {
-  const dir = join(homedir(), ".sagi-whatsapp-bot");
-  const file = join(dir, "device-id");
-  await mkdir(dir, { recursive: true });
-  try {
-    const existing = (await readFile(file, "utf8")).trim();
-    if (/^[A-Za-z0-9._:-]{16,128}$/.test(existing)) return existing;
-  } catch {}
-  const id = "sagi-" + randomUUID();
-  await writeFile(file, id, { mode: 0o600 });
-  return id;
+function getDeviceId() {
+  const cpu = (os.cpus()[0] && os.cpus()[0].model) || 'cpu';
+  const raw = os.hostname() + '|' + os.platform() + '|' + os.arch() + '|' + cpu;
+  return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 32);
 }
 
-function verifyToken(token, phone, deviceId) {
-  if (!PUBLIC_KEY_PEM.includes("BEGIN PUBLIC KEY") || PUBLIC_KEY_PEM.includes("PASTE_LAUNCHER")) {
-    throw new Error("Launcher public key is not configured. Add the public key first.");
+function normalizePhone(input) {
+  const digits = String(input || '').replace(/\D/g, '');
+  if (digits.length < 10 || digits.length > 15) return null;
+  return digits;
+}
+
+function isValidSerial(input) {
+  const s = String(input || '').trim();
+  if (!/^[A-Za-z0-9-]{6,64}$/.test(s)) return null;
+  return s;
+}
+
+function maskPhone(p) {
+  if (p.length < 6) return '****';
+  return p.slice(0, 3) + '****' + p.slice(-3);
+}
+
+function ask(question) {
+  return new Promise((resolve) => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    rl.question(question, (ans) => { rl.close(); resolve(ans.trim()); });
+  });
+}
+
+function askHidden(question) {
+  return new Promise((resolve) => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    rl._writeToOutput = function _writeToOutput(stringToWrite) {
+      if (rl.stdoutMuted) {
+        if (stringToWrite === '\r\n' || stringToWrite === '\n' || stringToWrite === '\r') {
+          rl.output.write(stringToWrite);
+        } else {
+          rl.output.clearLine();
+          rl.output.cursorTo(0);
+          rl.output.write(question + Array(rl.line.length + 1).join('*'));
+        }
+      } else {
+        rl.output.write(stringToWrite);
+      }
+    };
+    rl.question(question, (ans) => { rl.close(); resolve(ans.trim()); });
+    rl.stdoutMuted = true;
+  });
+}
+
+async function showBanner() {
+  console.clear();
+  const palette = pick(RGB_PALETTES);
+  const sagiBig = figlet.textSync('SAGI', { font: 'Big' });
+  console.log(gradient(palette).multiline(sagiBig));
+
+  console.log(
+    chalk.gray('  ─────────────────────────────────────\n') +
+    chalk.white.bold('    ' + BOT_TAGLINE.toUpperCase() + '\n') +
+    chalk.gray('  ─────────────────────────────────────\n')
+  );
+
+  const animName = pick(ANIMATIONS);
+  const emoji    = pick(EMOJIS);
+  const tagline  = pick(TAGLINES);
+
+  let anim = null;
+  try {
+    anim = chalkAnimation[animName]('   ' + emoji + '  ' + tagline + '  ' + emoji + '\n');
+    await sleep(1600);
+    if (anim && typeof anim.stop === 'function') anim.stop();
+  } catch (e) {
+    console.log(chalk.cyanBright('   ' + emoji + '  ' + tagline + '  ' + emoji));
   }
-  const parts = String(token || "").split(".");
-  if (parts.length !== 3) throw new Error("Invalid authorization token.");
-  const input = parts[0] + "." + parts[1];
-  const signature = Buffer.from(parts[2], "base64url");
-  const key = createPublicKey(PUBLIC_KEY_PEM);
-  if (!verify(null, Buffer.from(input), key, signature)) throw new Error("Server signature verification failed.");
-  const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
-  const now = Math.floor(Date.now() / 1000);
-  if (claims.iss !== ISSUER || claims.aud !== AUDIENCE) throw new Error("Token issuer or audience mismatch.");
-  if (claims.exp <= now || claims.iat > now + 30) throw new Error("Authorization token expired or not yet valid.");
-  if (claims.sub !== hash(phone) || claims.did !== hash(deviceId)) throw new Error("Token is not bound to this phone/device.");
-  return claims;
+  console.log();
+
+  const watermark =
+    chalk.bold.cyanBright('💎 PREMIUM BOT  ·  OFFICIAL BUILD\n') +
+    chalk.gray('──────────────────────────────────\n') +
+    chalk.white('Author     : ') + chalk.greenBright.bold(AUTHOR) + '\n' +
+    chalk.white('Instagram  : ') + chalk.magentaBright('@' + INSTAGRAM) + '\n' +
+    chalk.white('Version    : ') + chalk.yellowBright(VERSION) + '\n' +
+    chalk.white('Build      : ') + chalk.gray(new Date().toISOString().slice(0, 10));
+
+  console.log(boxen(watermark, {
+    padding: 1, margin: { top: 0, bottom: 1, left: 2, right: 2 },
+    borderStyle: 'round', borderColor: 'cyan',
+    title: '🛡️  VERIFIED BUILD', titleAlignment: 'center',
+  }));
 }
 
-async function authorize(phone, serial, deviceId) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+function shutdown(reason) {
+  console.log(boxen(
+    chalk.red.bold('⛔  BOT TERMINATED\n\n') +
+    chalk.white('Reason: ') + chalk.yellowBright(reason || 'Unknown') + '\n\n' +
+    chalk.gray('Get access at:\n') +
+    chalk.cyanBright.underline(API_BASE) + '\n' +
+    chalk.gray('Support: ') + chalk.magentaBright('@' + INSTAGRAM),
+    { padding: 1, margin: { top: 1, left: 2, right: 2 },
+      borderStyle: 'round', borderColor: 'red',
+      title: '⚠️  SYSTEM HALTED', titleAlignment: 'center' }
+  ));
+  process.exit(1);
+}
+
+
+async function getLauncherToken() {
   try {
-    const response = await fetch(API_URL, {
-      method: "POST",
-      headers: { "content-type": "application/json", "accept": "application/json" },
-      body: JSON.stringify({ phone, serial, deviceId }),
-      signal: controller.signal,
-      cache: "no-store"
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || data.success !== true || !data.token) {
-      throw new Error(data.message || "License authorization failed (HTTP " + response.status + ").");
+    // আপনার ব্যাকএন্ডের টোকেন জেনারেট করার সঠিক এন্ডপয়েন্টটি এখানে দিন।
+    // সাধারণত এটি /api/token বা /api/auth হয়ে থাকে।
+    // যদি আপনার ব্যাকএন্ডে টোকেন নেওয়ার আলাদা কোনো সিস্টেম না থাকে, 
+    // তাহলে ব্যাকএন্ডে টোকেন চেকটি বন্ধ করতে হবে।
+    const res = await axios.post(`${API_BASE}/api/launcher-token`, {}, { timeout: 5000 }).catch(() => null);
+    
+    if (res && res.data && res.data.token) {
+      return res.data.token;
     }
-    const claims = verifyToken(data.token, phone, deviceId);
-    return { user: data.user || {}, claims, token: data.token };
-  } finally {
-    clearTimeout(timeout);
+    return null;
+  } catch (e) {
+    return null;
   }
 }
 
-async function ask(rl, label) {
-  const value = (await rl.question(label)).trim();
-  return value;
-}
 
-export async function launch() {
-  const theme = themes[Math.floor(Math.random() * themes.length)];
-  console.clear?.();
-  console.log(theme.c + bold + theme.a + reset);
-  console.log(dim + "                 the whatsapp bot" + reset);
-  console.log("\n  " + dim + "by cyberXcode  •  Secure Launcher" + reset);
-  console.log("  " + "─".repeat(38));
-  const rl = readline.createInterface({ input: stdin, output: stdout });
-  try {
-    console.log("\n" + bold + "  LICENSE LOGIN" + reset);
-    const phone = (await ask(rl, "  Phone number (with country code): ")).replace(/\D/g, "");
-    const serial = await ask(rl, "  License serial: ");
-    if (phone.length < 8 || phone.length > 15 || serial.length < 4 || serial.length > 80) {
-      throw new Error("Please enter a valid phone number and license serial.");
+async function verifyAccess() {
+  const deviceId = getDeviceId();
+
+  console.log(boxen(
+    chalk.cyanBright.bold('🔐  SECURE ACCESS REQUIRED\n\n') +
+    chalk.white('  Enter your ') + chalk.yellowBright('Phone Number') + ' and ' +
+                chalk.yellowBright('Serial Number') + '.\n' +
+    chalk.gray('  The server will verify your access.'),
+    { padding: 1, margin: { left: 2, right: 2 }, borderStyle: 'round', borderColor: 'yellow' }
+  ));
+  console.log();
+
+  const phoneInput  = await ask(chalk.yellowBright('  📞 Phone number (e.g., 8801xxxxxxxxx): '));
+  if (phoneInput) {
+    process.stdout.write(chalk.cyan('  📞 Dialing +'));
+    for (let i = 0; i < phoneInput.length; i++) {
+      process.stdout.write(chalk.greenBright.bold(phoneInput[i]));
+      await new Promise(r => setTimeout(r, 50));
     }
-    const deviceId = await getDeviceId();
-    console.log("\n  \x1b[36m◌ Checking license with SAGA-SAGI server...\x1b[0m");
-    const result = await authorize(phone, serial, deviceId);
-    console.log("\n  \x1b[32m✔ LICENSE VERIFIED\x1b[0m");
-    console.log("  Account : " + String(result.user.name || "SAGA-SAGI User"));
-    console.log("  Plan    : " + String(result.user.plan || result.claims.plan || "Standard"));
-    console.log("  Secure device binding : active");
-    await sleep(650);
-    console.log("\n" + bold + "  WHATSAPP LOGIN METHOD" + reset);
-    console.log("  [1] QR Code");
-    console.log("  [2] Pairing Code");
-    const choice = await ask(rl, "\n  Select 1 or 2: ");
-    if (!["1", "2"].includes(choice)) throw new Error("Invalid choice. Run npm start and select 1 or 2.");
-    rl.close();
-    console.log("\n  \x1b[33m✔ Login method selected: " + (choice === "1" ? "QR Code" : "Pairing Code") + reset);
-    await startConnection({
-      phone, serial, deviceId, token: result.token,
-      loginMethod: choice === "1" ? "qr" : "pairing"
-    });
-  } catch (error) {
-    fail(error.name === "AbortError" ? "Server request timed out. Check your internet and try again." : error.message);
-    console.log(dim + "  WhatsApp connection remains locked. Your saved session files are not touched." + reset);
-    process.exitCode = 1;
-  } finally {
-    rl.close();
+    process.stdout.write(chalk.cyan(' ...\n'));
+    await new Promise(r => setTimeout(r, 600));
+  }
+
+  const serialInput = await askHidden(chalk.yellowBright('  🔑 Serial number: '));
+  const phone  = normalizePhone(phoneInput);
+  const serial = isValidSerial(serialInput);
+
+  if (!phone)  return shutdown('Invalid phone number format');
+  if (!serial) return shutdown('Invalid serial format');
+
+  for (let attempt = 1; attempt <= 10; attempt++) {
+    const spinner = ora({ text: chalk.cyan(`🌐 Verifying... (Attempt ${attempt}/10)`), spinner: 'dots12' }).start();
+    try {
+      const { data } = await axios.get(`${API_BASE}/api/verify`, {
+        params: { phone, serial },
+        timeout: 15000,
+        validateStatus: () => true,
+      });
+
+      if (data && data.success === true) {
+        spinner.succeed(chalk.greenBright('✔ Credentials verified'));
+        const info =
+          chalk.greenBright.bold('✓ ACCESS GRANTED\n') +
+          chalk.gray('─────────────────────────────\n') +
+          chalk.white('Plan    : ') + chalk.yellowBright(data.owner ? 'Owner' : (data.user?.plan || 'Premium')) + '\n' +
+          chalk.white('Expires : ') + chalk.cyanBright(data.user?.expiresAt ? new Date(data.user.expiresAt).toLocaleDateString() : 'Lifetime') + '\n';
+        console.log(boxen(info, { padding: 1, margin: { left: 2, right: 2 }, borderStyle: 'double', borderColor: 'green', title: '🔓 LICENSE STATUS', titleAlignment: 'center' }));
+        return { phone, serial, deviceId };
+      } else {
+        spinner.fail(chalk.red(`✖ Access denied: ${data?.message || 'Invalid'}`));
+      }
+    } catch (err) {
+      spinner.fail(chalk.red(`✖ Server error: ${err.message}`));
+    }
+    
+    if (attempt < 10) {
+      console.log(chalk.yellow(`⏳ Retrying in 3 seconds...`));
+      await sleep(3000);
+    } else {
+      return shutdown('Failed to verify after 10 attempts. Server might be down.');
+    }
   }
 }
+
+async function runBootSteps() {
+  console.log(chalk.gray('\n  Starting system...\n'));
+  const steps = ['Initializing core', 'Loading commands', 'Mounting plugins', 'Preparing sockets'];
+  for (const step of steps) {
+    const s = ora({ text: chalk.gray(step + '...'), spinner: 'dots' }).start();
+    await sleep(300 + Math.random() * 400);
+    s.succeed(chalk.greenBright(step + '  ✓'));
+  }
+  console.log();
+}
+
+async function chooseAuthMethod() {
+  console.log(boxen(
+    chalk.cyanBright.bold('📱  CONNECT YOUR WHATSAPP\n\n') +
+    chalk.white('  [') + chalk.yellowBright('1') + chalk.white(']  QR Code') + '\n' +
+    chalk.white('  [') + chalk.yellowBright('2') + chalk.white(']  Pairing Code'),
+    { padding: 1, margin: { left: 2, right: 2 }, borderStyle: 'round', borderColor: 'cyan' }
+  ));
+  const ans = await ask(chalk.yellowBright('  ➤ Choose [1/2]: '));
+  return ans === '2' ? 'pairing' : 'qr';
+}
+
+async function main() {
+  try {
+    await showBanner();
+    const auth = await verifyAccess();
+    await runBootSteps();
+    const method = await chooseAuthMethod();
+
+    const startConnection = require('./core/connection');
+    await startConnection(method, auth);
+  } catch (err) {
+    console.error(chalk.red('\n✖ Launcher crashed:'), err.message);
+    process.exit(1);
+  }
+}
+
+module.exports = main;
+if (require.main === module) main();
