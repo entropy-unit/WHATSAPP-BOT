@@ -28,7 +28,7 @@ module.exports = {
         await sock.sendMessage(jid, {
           image: Buffer.from(result.image.base64, 'base64'),
           mimetype: result.image.mimeType || 'image/png',
-          caption: '🌸 *SAGA-SAGI AI Image*\\n' + (result.revisedPrompt || prompt).slice(0, 900)
+          caption: '🌸 *SAGA-SAGI AI Image*\n' + (result.revisedPrompt || prompt).slice(0, 900)
         }, { quoted: msg });
       } else if (result.answer) {
         await sendReply(sock, msg, box('🤖 SAGA-SAGI AI', result.answer));
@@ -38,7 +38,7 @@ module.exports = {
       try { await sock.sendMessage(jid, { react: { text: '✅', key: msg.key } }); } catch {}
     } catch (error) {
       try { await sock.sendMessage(jid, { react: { text: '❌', key: msg.key } }); } catch {}
-      await sendReply(sock, msg, '❌ *Image Error:*\\n_' + error.message + '_');
+      await sendReply(sock, msg, '❌ *Image Error:*\n_' + error.message + '_');
     }
   }
 };
