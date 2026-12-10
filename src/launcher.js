@@ -21,6 +21,7 @@ const AUTHOR      = 'cyberXcode';
 const INSTAGRAM   = 'cyberix.code';
 const VERSION     = '1.0.0';
 const API_BASE    = 'https://sagi-whatsapp-bot.vercel.app';
+const LICENSE_URL = process.env.SAGI_LICENSE_API || `${API_BASE}/api/launcher-authorize`;
 
 const RGB_PALETTES = [
   ['#ff00cc', '#3333ff', '#00ffff', '#ff00cc'],
@@ -183,7 +184,7 @@ async function verifyAccess() {
   for (let attempt = 1; attempt <= 10; attempt++) {
     const spinner = ora({ text: chalk.cyan(`🌐 Verifying... (Attempt ${attempt}/10)`), spinner: 'dots12' }).start();
     try {
-      const { data } = await axios.post(`${API_BASE}/api/launcher-authorize`, {
+      const { data } = await axios.post(LICENSE_URL, {
         phone, serial, deviceId
       }, {
         timeout: 15000,
