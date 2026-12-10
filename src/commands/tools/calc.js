@@ -1,8 +1,8 @@
 module.exports = {
-  name: 'calc',
-  aliases: ['calculate', 'math'],
+  name: 'toolcalc',
+  aliases: ['tcalc'],
   category: 'tools',
-  description: 'Calculate a math expression',
+  description: 'Calculate a math expression (tools category)',
   async execute(sock, msg, args) {
     const jid = msg.key.remoteJid;
     const expr = args.join(' ').trim();
