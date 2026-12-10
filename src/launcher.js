@@ -150,24 +150,6 @@ function shutdown(reason) {
 }
 
 
-async function getLauncherToken() {
-  try {
-    // আপনার ব্যাকএন্ডের টোকেন জেনারেট করার সঠিক এন্ডপয়েন্টটি এখানে দিন।
-    // সাধারণত এটি /api/token বা /api/auth হয়ে থাকে।
-    // যদি আপনার ব্যাকএন্ডে টোকেন নেওয়ার আলাদা কোনো সিস্টেম না থাকে, 
-    // তাহলে ব্যাকএন্ডে টোকেন চেকটি বন্ধ করতে হবে।
-    const res = await axios.post(`${API_BASE}/api/launcher-token`, {}, { timeout: 5000 }).catch(() => null);
-    
-    if (res && res.data && res.data.token) {
-      return res.data.token;
-    }
-    return null;
-  } catch (e) {
-    return null;
-  }
-}
-
-
 async function verifyAccess() {
   const deviceId = getDeviceId();
 
@@ -201,23 +183,28 @@ async function verifyAccess() {
   for (let attempt = 1; attempt <= 10; attempt++) {
     const spinner = ora({ text: chalk.cyan(`🌐 Verifying... (Attempt ${attempt}/10)`), spinner: 'dots12' }).start();
     try {
-      const { data } = await axios.get(`${API_BASE}/api/verify`, {
-        params: { phone, serial },
+      const { data } = await axios.post(`${API_BASE}/api/launcher-authorize`, {
+        phone, serial, deviceId
+      }, {
         timeout: 15000,
         validateStatus: () => true,
+        headers: { accept: 'application/json', 'content-type': 'application/json' }
       });
 
-      if (data && data.success === true) {
-        spinner.succeed(chalk.greenBright('✔ Credentials verified'));
+      if (data && data.success === true && typeof data.token === 'string' && data.token.split('.').length === 3) {
+        spinner.succeed(chalk.greenBright('✔ Credentials verified and launcher authorized'));
+        const plan = data.user?.owner ? 'Owner' : (data.user?.plan || 'Standard');
+        const expires = data.expiresAt ? new Date(data.expiresAt).toLocaleString() : 'Lifetime';
         const info =
-          chalk.greenBright.bold('✓ ACCESS GRANTED\n') +
-          chalk.gray('─────────────────────────────\n') +
-          chalk.white('Plan    : ') + chalk.yellowBright(data.owner ? 'Owner' : (data.user?.plan || 'Premium')) + '\n' +
-          chalk.white('Expires : ') + chalk.cyanBright(data.user?.expiresAt ? new Date(data.user.expiresAt).toLocaleDateString() : 'Lifetime') + '\n';
+          chalk.greenBright.bold('✓ ACCESS GRANTED\\n') +
+          chalk.gray('─────────────────────────────\\n') +
+          chalk.white('Plan    : ') + chalk.yellowBright(plan) + '\\n' +
+          chalk.white('Expires : ') + chalk.cyanBright(expires) + '\\n' +
+          chalk.white('Token   : ') + chalk.greenBright('Signed · short-lived') + '\\n';
         console.log(boxen(info, { padding: 1, margin: { left: 2, right: 2 }, borderStyle: 'double', borderColor: 'green', title: '🔓 LICENSE STATUS', titleAlignment: 'center' }));
-        return { phone, serial, deviceId };
+        return { phone, serial, deviceId, token: data.token, owner: Boolean(data.user?.owner), plan: data.user?.plan || plan };
       } else {
-        spinner.fail(chalk.red(`✖ Access denied: ${data?.message || 'Invalid'}`));
+        spinner.fail(chalk.red(`✖ Access denied: ${data?.message || 'Authorization failed'}`));
       }
     } catch (err) {
       spinner.fail(chalk.red(`✖ Server error: ${err.message}`));
