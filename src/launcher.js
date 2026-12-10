@@ -184,7 +184,7 @@ async function verifyAccess() {
   for (let attempt = 1; attempt <= 10; attempt++) {
     const spinner = ora({ text: chalk.cyan(`🌐 Verifying... (Attempt ${attempt}/10)`), spinner: 'dots12' }).start();
     try {
-      const { data } = await axios.post(LICENSE_URL, {
+      const { data, status } = await axios.post(LICENSE_URL, {
         phone, serial, deviceId
       }, {
         timeout: 15000,
@@ -207,7 +207,7 @@ async function verifyAccess() {
       } else {
         const message = data?.message || 'Authorization failed';
         spinner.fail(chalk.red(`✖ Access denied: ${message}`));
-        if (data && Number(data.status || 0) >= 400 && Number(data.status || 0) < 500 && Number(data.status || 0) !== 429) {
+        if (status >= 400 && status < 500 && status !== 429) {
           return shutdown(message);
         }
       }
