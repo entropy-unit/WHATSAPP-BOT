@@ -1,21 +1,24 @@
 const axios = require('axios');
 const { box, sendReply } = require('../../utils/stylish');
+const { premiumRequest, senderPhoneFromMessage, normalizePhone } = require('../../services/premium-api');
 const API_BASE = 'https://sagi-whatsapp-bot.vercel.app/api';
 
 module.exports = {
-  name: 'premium', category: 'premium', description: 'Premium system', ownerOnly: true,
+  name: 'premium', category: 'premium', description: 'Premium system', ownerOnly: false,
   async execute(sock, msg, args, ctx) {
     const jid = msg.key.remoteJid;
     const subCmd = (args[0] || 'status').toLowerCase();
-    const { phone, serial } = ctx.auth || {};
+    const { phone, serial, owner } = ctx.auth || {};
 
     if (!phone || !serial) return sendReply(sock, msg, '❌ License error. Restart bot.');
 
     
     if (subCmd === 'active') {
       const key = args[1];
-      const targetPhone = args[2];
-      if (!key || !targetPhone) return sendReply(sock, msg, box('❌ PREMIUM', `Usage: *.premium active <code> <whatsapp_number>*`));
+      const targetPhone = args[2] ? normalizePhone(args[2]) : normalizePhone(phone);
+      if (!key) return sendReply(sock, msg, box('❌ PREMIUM', `Usage: *.premium active <code>*\nThe key activates the current licensed phone number.`));
+      if (owner) return sendReply(sock, msg, box('👑 OWNER', 'Owner account already has unlimited access. No Premium key is required.'));
+      if (!targetPhone || targetPhone !== normalizePhone(phone)) return sendReply(sock, msg, '❌ Premium keys can only be activated for the phone number attached to this main license.');
       
       try {
         const { data } = await axios.post(`${API_BASE}/premium?action=activate`, {
@@ -56,21 +59,20 @@ module.exports = {
 
     if (subCmd === 'status') {
       try {
-        const { data } = await axios.get(`${API_BASE}/premium`, { params: { action: 'status', phone, serial } });
+        const senderPhone = senderPhoneFromMessage(msg);
+        const data = await premiumRequest('status', senderPhone);
         let body = '';
         if (data.owner) {
-          body = `👑 *Tier:* OWNER\n⚡ *Status:* Unlimited Access`;
+          body = `👑 *Tier:* OWNER\\n⚡ *Status:* Unlimited Access`;
         } else if (data.active) {
-          body = `💎 *Tier:* PREMIUM\n🔋 *Credits:* ${data.credits} left\n📅 *Expires:* ${data.expiresAt ? new Date(data.expiresAt).toLocaleDateString() : 'Lifetime'}`;
+          body = `💎 *Tier:* PREMIUM\\n🔋 *Credits:* ${data.credits} left\\n📅 *Expires:* ${data.expiresAt ? new Date(data.expiresAt).toLocaleDateString() : 'Lifetime'}`;
         } else {
-          body = `🌐 *Tier:* NORMAL USER\n⚠️ *Note:* No active premium.`;
+          body = `🌐 *Tier:* NORMAL USER\\n⚠️ *Note:* No active premium.`;
         }
         return sendReply(sock, msg, box('💎 PREMIUM STATUS', body));
-      } catch (e) { 
-        const errMsg = e.response?.data?.message || e.message;
-        await sendReply(sock, msg, `❌ *Server Error:*\n_${errMsg}_`); 
+      } catch (e) {
+        return sendReply(sock, msg, `❌ *Server Error:*\\n_${e.message}_`);
       }
-      return;
     }
   }
 };
