@@ -127,9 +127,14 @@ The signing private key, Redis credentials, AI provider keys, and admin secrets 
 
 ### ⚠️ Current integration check
 
-The current `src/launcher.js` source calls `/api/verify` for the initial license check and `/api/launcher-token` when requesting a launcher token. The Premium backend integration discussed for this project uses `/api/launcher-authorize`.
+The current source has several integration gaps that must be fixed before the full license → launcher-token → Premium flow can be considered operational:
 
-Those endpoint names must be reconciled with the routes actually deployed on the Vercel project before treating the full license → launcher-token → Premium flow as verified. Do not disable token verification as a workaround.
+- `src/launcher.js` calls `/api/verify` for the initial license check, but the deployed backend flow documented for this project uses a different route.
+- The same launcher calls `/api/launcher-token` with an empty request body. The backend authorization route used by this project is `/api/launcher-authorize` and requires the license details.
+- The Premium command modules (`src/commands/premium/premium.js`, `chatbot.js`, and `proimage.js`) currently make direct Axios requests without attaching the required signed launcher token. The shared `src/services/premium-api.js` must be wired into those commands or the commands must otherwise use the authenticated request flow.
+- The CI workflow runs `npm run check`, but the current `package.json` does not define a `check` script.
+
+These are source-level findings from the current repository snapshot, not claims about a live request. Do not disable backend token verification to work around them.
 
 ## ⚙️ Configuration
 
