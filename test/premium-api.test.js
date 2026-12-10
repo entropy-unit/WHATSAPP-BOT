@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+const originalFetch = global.fetch;
+
 const {
   initializePremiumApi,
   premiumRequest,
@@ -104,5 +106,5 @@ test('sender phone resolver prefers PN alternate and rejects LID identifiers', (
 });
 
 test.afterEach(() => {
-  global.fetch = globalThis.fetch;
+  global.fetch = originalFetch;
 });
