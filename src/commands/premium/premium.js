@@ -63,15 +63,15 @@ module.exports = {
         const data = await premiumRequest('status', senderPhone);
         let body = '';
         if (data.owner) {
-          body = `👑 *Tier:* OWNER\\n⚡ *Status:* Unlimited Access`;
+          body = `👑 *Tier:* OWNER\n⚡ *Status:* Unlimited Access`;
         } else if (data.active) {
-          body = `💎 *Tier:* PREMIUM\\n🔋 *Credits:* ${data.credits} left\\n📅 *Expires:* ${data.expiresAt ? new Date(data.expiresAt).toLocaleDateString() : 'Lifetime'}`;
+          body = `💎 *Tier:* PREMIUM\n🔋 *Credits:* ${data.credits} left\n📅 *Expires:* ${data.expiresAt ? new Date(data.expiresAt).toLocaleDateString() : 'Lifetime'}`;
         } else {
-          body = `🌐 *Tier:* NORMAL USER\\n⚠️ *Note:* No active premium.`;
+          body = `🌐 *Tier:* NORMAL USER\n⚠️ *Note:* No active premium.`;
         }
         return sendReply(sock, msg, box('💎 PREMIUM STATUS', body));
       } catch (e) {
-        return sendReply(sock, msg, `❌ *Server Error:*\\n_${e.message}_`);
+        return sendReply(sock, msg, `❌ *Server Error:*\n_${e.message}_`);
       }
     }
   }
