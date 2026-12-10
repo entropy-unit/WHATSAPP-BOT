@@ -214,12 +214,14 @@ cd WHATSAPP-BOT
 ### 3. Install dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
-### 4. Start SAGA-SAGI
+### 4. Run checks and start SAGA-SAGI
 
 ```bash
+npm run check
+npm test
 npm start
 ```
 
@@ -246,8 +248,8 @@ The command loader discovers modules inside `src/commands/`. The repository curr
 | Group | `.kick`, `.promote`, `.demote`, `.mute`, `.tagall`, `.warn` |
 | Automation | `.autoread`, `.autoreply`, `.autostatus`, `.autotype` |
 | Security | `.antidelete`, `.antilink`, `.antitag` |
-| Tools | `.calc`, `.weather`, `.qr`, `.sticker`, `.tts`, `.uuid` |
-| Fun | `.joke`, `.meme`, `.quote`, `.8ball`, `.roll` |
+| Tools | `.toolcalc` / `.tcalc`, `.weather`, `.qr`, `.sticker`, `.tts`, `.uuid` |
+| Fun | `.calc`, `.calculate`, `.math`, `.joke`, `.meme`, `.quote`, `.8ball`, `.roll` |
 | Downloader | `.song`, `.video` |
 
 The examples above are based on files present in the repository. Some commands may require permissions, API access, additional setup, or further implementation. The live `.help` / `.menu` output is the best place to check what the loader makes available.
@@ -264,17 +266,19 @@ The intended service split is:
 
 The signing private key, Redis credentials, AI provider keys, and admin secrets belong **only in Vercel environment variables**. Never commit them to this repository or put them in the WhatsApp client.
 
-### ⚠️ Current integration check
+### 🔧 Integration repair status
 
-The current source has several integration gaps that must be fixed before the full license → launcher-token → Premium flow can be considered operational:
+The `repair/full-client-stability` branch contains a focused repair for the issues identified in the previous source audit:
 
-- `src/launcher.js` calls `/api/verify` for the initial license check, but the deployed backend flow documented for this project uses a different route.
-- The same launcher calls `/api/launcher-token` with an empty request body. The backend authorization route used by this project is `/api/launcher-authorize` and requires the license details.
-- The Premium command modules (`src/commands/premium/premium.js`, `chatbot.js`, and `proimage.js`) currently make direct Axios requests without attaching the required signed launcher token. The shared `src/services/premium-api.js` must be wired into those commands or the commands must otherwise use the authenticated request flow.
-- The CI workflow runs `npm run check`, but the current `package.json` does not define a `check` script.
+- The launcher obtains its short-lived signed token from `/api/launcher-authorize` using the phone, serial, and device ID.
+- Premium status, chatbot, and image commands share `src/services/premium-api.js` so Bearer authorization is consistently attached.
+- The client reads the JWT expiry and refreshes the token before it expires; one explicit authorization rejection triggers one refresh-and-retry.
+- Periodic validation checks the **Main License** through the launcher authorization endpoint. It does not confuse Premium entitlement with Main License validity.
+- Temporary network failures do not force a WhatsApp disconnect. Invalid or expired licenses stop the process while retaining `.auth/`.
+- CommonJS is used consistently by the client runtime; `config.js` and the Premium API service no longer mix module formats.
+- The repair adds `npm run check` and `npm test` for syntax and Premium-auth regression checks.
 
-These are source-level findings from the current repository snapshot, not claims about a live request. Do not disable backend token verification to work around them.
-
+These changes are on the repair branch / draft pull request and are **not yet merged into `main`**. QR/pairing, live WhatsApp messages, LID sender mapping on real devices, and live Vercel integration still require device testing in Termux. Do not disable backend token verification to work around an authorization error.
 ## ⚙️ Configuration
 
 The tracked `.env.example` currently documents these optional client endpoint overrides:
