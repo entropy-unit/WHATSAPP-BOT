@@ -17,7 +17,13 @@ module.exports = {
       const key = args[1];
       const targetPhone = args[2] ? normalizePhone(args[2]) : normalizePhone(phone);
       if (!key) return sendReply(sock, msg, box('❌ PREMIUM', `Usage: *.premium active <code>*\nThe key activates the current licensed phone number.`));
-      if (owner) return sendReply(sock, msg, box('👑 OWNER', 'Owner account already has unlimited access. No Premium key is required.'));
+      if (owner) {
+        const senderPhone = senderPhoneFromMessage(msg);
+        if (senderPhone === normalizePhone(phone)) {
+          return sendReply(sock, msg, box('👑 OWNER', 'Owner account already has unlimited access. No Premium key is required.'));
+        }
+        return sendReply(sock, msg, 'ℹ️ This bot is using the Owner license. To activate a Premium key, the recipient must use their own valid Main License session.');
+      }
       if (!targetPhone || targetPhone !== normalizePhone(phone)) return sendReply(sock, msg, '❌ Premium keys can only be activated for the phone number attached to this main license.');
       
       try {
