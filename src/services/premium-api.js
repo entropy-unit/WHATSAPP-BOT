@@ -93,6 +93,7 @@ function senderPhoneFromMessage(msg) {
   ];
   for (const candidate of candidates) {
     if (typeof candidate !== 'string') continue;
+    if (candidate.includes('@lid') || (candidate.includes('@') && !candidate.endsWith('@s.whatsapp.net') && !candidate.endsWith('@c.us'))) continue;
     const user = candidate.split('@')[0].split(':')[0];
     const phone = normalizePhone(user);
     if (phone) return phone;
