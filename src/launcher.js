@@ -197,11 +197,11 @@ async function verifyAccess() {
         const plan = data.user?.owner ? 'Owner' : (data.user?.plan || 'Standard');
         const expires = data.expiresAt ? new Date(data.expiresAt).toLocaleString() : 'Lifetime';
         const info =
-          chalk.greenBright.bold('✓ ACCESS GRANTED\\n') +
-          chalk.gray('─────────────────────────────\\n') +
-          chalk.white('Plan    : ') + chalk.yellowBright(plan) + '\\n' +
-          chalk.white('Expires : ') + chalk.cyanBright(expires) + '\\n' +
-          chalk.white('Token   : ') + chalk.greenBright('Signed · short-lived') + '\\n';
+          chalk.greenBright.bold('✓ ACCESS GRANTED\n') +
+          chalk.gray('─────────────────────────────\n') +
+          chalk.white('Plan    : ') + chalk.yellowBright(plan) + '\n' +
+          chalk.white('Expires : ') + chalk.cyanBright(expires) + '\n' +
+          chalk.white('Token   : ') + chalk.greenBright('Signed · short-lived') + '\n';
         console.log(boxen(info, { padding: 1, margin: { left: 2, right: 2 }, borderStyle: 'double', borderColor: 'green', title: '🔓 LICENSE STATUS', titleAlignment: 'center' }));
         return { phone, serial, deviceId, token: data.token, owner: Boolean(data.user?.owner), plan: data.user?.plan || plan };
       } else {
