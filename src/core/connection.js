@@ -78,10 +78,10 @@ function stopForInvalidLicense(sock, message) {
   if (licenseRejected) return;
   licenseRejected = true;
   if (licenseTimer) { clearInterval(licenseTimer); licenseTimer = null; }
-  console.log(chalk.red('\\n  ⛔ Main license rejected: ' + message));
+  console.log(chalk.red('\n  ⛔ Main license rejected: ' + message));
   try {
     const selfJid = sock.user?.id;
-    if (selfJid) sock.sendMessage(selfJid, { text: '⛔ *SAGA-SAGI BOT STOPPED*\\nYour main license is invalid, expired, or revoked. Your saved .auth session has been kept.' });
+    if (selfJid) sock.sendMessage(selfJid, { text: '⛔ *SAGA-SAGI BOT STOPPED*\nYour main license is invalid, expired, or revoked. Your saved .auth session has been kept.' });
   } catch {}
   try { sock.end(new Error('Main license rejected')); } catch {}
   setTimeout(() => process.exit(1), 1500);
@@ -213,7 +213,7 @@ async function startConnection(method = 'qr', auth = {}) {
         if (selfJid) {
           try {
             await sock.sendMessage(selfJid, {
-              text: '🌸 *Johar! SAGA-SAGI is online.*\\nYour licensed WhatsApp assistant is connected.\\n\\nType *.help* or *.menu* to explore commands.\\n\\n💜 Powered by cyberXCode · @cyberix.code'
+              text: '🌸 *Johar! SAGA-SAGI is online.*\nYour licensed WhatsApp assistant is connected.\n\nType *.help* or *.menu* to explore commands.\n\n💜 Powered by cyberXCode · @cyberix.code'
             });
           } catch (error) {
             console.log(chalk.yellow('[welcome] Could not send self-chat welcome: ' + error.message));
