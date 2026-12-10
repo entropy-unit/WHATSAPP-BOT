@@ -1,126 +1,147 @@
-import { config } from "../../config.js";
-import { premiumRequest } from "../services/premium-api.js";
+const chalk = require('chalk');
+const { getCommand, loadCommands } = require('./loader');
+const { sendReply } = require('../utils/stylish');
+const db = require('../utils/db');
 
-const recent = new Map();
-const PREFIX = config.prefix || ".";
+const DEFAULT_PREFIX = process.env.CMD_PREFIX || '.';
+const ALLOW_SELF = process.env.ALLOW_SELF === 'true';
+const startTime = Date.now();
 
-function getText(message) {
-  const content = message?.message || {};
-  return content.conversation ||
-    content.extendedTextMessage?.text ||
-    content.imageMessage?.caption ||
-    content.videoMessage?.caption ||
-    content.documentMessage?.caption ||
-    content.buttonsResponseMessage?.selectedButtonId ||
-    content.listResponseMessage?.singleSelectReply?.selectedRowId ||
-    "";
+function extractText(msg) {
+  if (!msg || !msg.message) return '';
+  let m = msg.message;
+  if (m.ephemeralMessage)           m = m.ephemeralMessage.message;
+  if (m.viewOnceMessage)            m = m.viewOnceMessage.message;
+  if (m.viewOnceMessageV2)          m = m.viewOnceMessageV2.message;
+  if (m.documentWithCaptionMessage) m = m.documentWithCaptionMessage.message;
+  if (m.protocolMessage)            return '';
+  if (m.senderKeyDistributionMessage) return '';
+  return (
+    m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || 
+    m.videoMessage?.caption || m.buttonsResponseMessage?.selectedDisplayText || 
+    m.listResponseMessage?.title || m.templateButtonReplyMessage?.selectedDisplayText || ''
+  );
 }
 
-function phoneFromJid(jid) {
-  if (typeof jid !== "string") return "";
-  const [left, server] = jid.split("@");
-  if (!left || !server) return "";
-  if (server !== "s.whatsapp.net" && server !== "c.us") return "";
-  const digits = left.split(":")[0].replace(/\D/g, "");
-  return digits.length >= 8 && digits.length <= 15 ? digits : "";
+function getSender(msg) {
+  const jid = msg.key.participant || msg.key.remoteJid || '';
+  return jid.split('@')[0].split(':')[0];
 }
 
-function getSender(message) {
-  const key = message?.key || {};
-  for (const jid of [key.participantAlt, key.remoteJidAlt, key.participant, key.remoteJid]) {
-    const phone = phoneFromJid(jid);
-    if (phone) return phone;
-  }
-  return "";
+function makeOwnerCheck(auth) {
+  const ownerPhone = (auth && auth.phone ? auth.phone : '').replace(/\D/g, '');
+  return function isOwner(msg) {
+    if (msg.key.fromMe && ALLOW_SELF) return true;
+    if (!ownerPhone) return false;
+    const sender = getSender(msg);
+    return sender === ownerPhone || sender.includes(ownerPhone);
+  };
 }
 
-async function reply(sock, jid, quoted, text) {
-  return sock.sendMessage(jid, { text: String(text).slice(0, 6000) }, { quoted });
+async function react(sock, msg, emoji) {
+  try { await sock.sendMessage(msg.key.remoteJid, { react: { text: emoji, key: msg.key } }); } catch {}
 }
 
-export async function handleMessage(sock, message) {
-  if (!message?.message || message.key?.remoteJid === "status@broadcast") return;
-  const jid = message.key?.remoteJid;
-  if (!jid || (jid.endsWith("@g.us") && !message.key?.participant)) return;
+async function isGroupAdmin(sock, msg, groupId) {
+  try {
+    const meta   = await sock.groupMetadata(groupId);
+    const sender = msg.key.participant || '';
+    const p      = meta.participants.find((x) => x.id === sender);
+    return !!(p && (p.admin === 'admin' || p.admin === 'superadmin'));
+  } catch { return false; }
+}
 
-  const raw = getText(message).trim();
-  if (!raw.startsWith(PREFIX)) return;
+async function handleMessage(sock, msg, auth = {}) {
+  try {
+    if (!msg.message) return;
+    if (msg.key.fromMe && !ALLOW_SELF) return;
 
-  const sender = getSender(message);
-  if (!sender) {
-    await reply(sock, jid, message, "I could not verify the sender's WhatsApp number. Please send this command in a private chat.");
-    return;
-  }
+    const jid = msg.key.remoteJid; // ✅ jid is now declared at the top
+    const PREFIX = db.get('custom_prefix', DEFAULT_PREFIX);
+    const text = extractText(msg);
+    if (!text) return;
 
-  const now = Date.now();
-  const last = recent.get(sender) || 0;
-  if (now - last < 1800) return;
-  recent.set(sender, now);
-  if (recent.size > 1000) {
-    for (const [phone, time] of recent) if (now - time > 60_000) recent.delete(phone);
-  }
-
-  const commandLine = raw.slice(PREFIX.length).trim();
-  const space = commandLine.indexOf(" ");
-  const command = (space < 0 ? commandLine : commandLine.slice(0, space)).toLowerCase();
-  const argument = space < 0 ? "" : commandLine.slice(space + 1).trim();
-
-  if (command === "help" || command === "menu") {
-    return reply(sock, jid, message,
-      "🌿 SAGA-SAGI Commands\n\n" +
-      PREFIX + "ai <your question> — AI chat\n" +
-      PREFIX + "imagine <image prompt> — Premium image generation\n" +
-      PREFIX + "premium — Premium status\n" +
-      PREFIX + "help — Show this menu");
-  }
-
-  if (command === "premium") {
-    try {
-      const status = await premiumRequest("status", sender);
-      const label = status.owner ? "Owner — Unlimited" :
-        status.active ? "Premium Active" : "No active Premium";
-      return reply(sock, jid, message,
-        "🌟 Premium Status: " + label +
-        (status.credits == null ? "" : "\nCredits: " + status.credits) +
-        (status.expiresAt ? "\nExpires: " + new Date(status.expiresAt).toLocaleString() : ""));
-    } catch (error) {
-      return reply(sock, jid, message, "Premium status error: " + error.message);
+    // ─── CHATBOT AUTO-REPLY ───
+    if (!text.startsWith(PREFIX)) {
+      const chatbotOn = db.get(`chatbot_${jid}`, false);
+      if (chatbotOn && !msg.key.fromMe) {
+        try {
+          const axios = require('axios');
+          const API_BASE = 'https://sagi-whatsapp-bot.vercel.app/api';
+          const botPhone = auth.phone;
+          const serial = auth.serial;
+          const userPhone = getSender(msg);
+          
+          if (botPhone && serial) {
+            console.log(chalk.cyan('[chatbot] Auto-replying...'));
+            const { data } = await axios.post(`${API_BASE}/premium?action=chat`, {
+              phone: botPhone, serial, userPhone, prompt: text, userName: db.get(`chatbot_name_${jid}`, 'SAGI')
+            });
+            if (data.success) {
+               await sock.sendMessage(jid, { text: data.answer }, { quoted: msg });
+            }
+          }
+        } catch (e) {
+          console.error('[chatbot] Auto-reply failed:', e.message);
+        }
+      }
+      return; 
     }
-  }
 
-  if (command === "ai") {
-    if (!argument) return reply(sock, jid, message, "Usage: " + PREFIX + "ai <your question>");
-    try {
-      await sock.sendPresenceUpdate("composing", jid);
-      const result = await premiumRequest("chat", sender, argument);
-      return reply(sock, jid, message,
-        result.answer + (result.credits == null ? "" : "\n\n✨ Credits left: " + result.credits));
-    } catch (error) {
-      return reply(sock, jid, message, "Sagi AI: " + error.message);
-    } finally {
-      await sock.sendPresenceUpdate("paused", jid).catch(() => {});
-    }
-  }
+    const tokens = text.slice(PREFIX.length).trim().split(/\s+/);
+    const name   = (tokens.shift() || '').toLowerCase();
+    if (!name) return;
 
-  if (["imagine", "img", "image"].includes(command)) {
-    if (!argument) return reply(sock, jid, message, "Usage: " + PREFIX + "imagine <describe your image>");
-    try {
-      await sock.sendPresenceUpdate("composing", jid);
-      await reply(sock, jid, message, "🎨 Sagi is creating your image. Please wait...");
-      const result = await premiumRequest("image", sender, argument);
-      const image = result.image?.base64;
-      if (!image) throw new Error("Image data was missing from the server response");
-      const buffer = Buffer.from(image, "base64");
-      await sock.sendMessage(jid, {
-        image: buffer,
-        mimetype: result.image.mimeType || "image/png",
-        caption: "🌿 Created by SAGA-SAGI AI" +
-          (result.credits == null ? "" : "\n✨ Credits left: " + result.credits)
-      }, { quoted: message });
-    } catch (error) {
-      return reply(sock, jid, message, "Image generation failed: " + error.message);
-    } finally {
-      await sock.sendPresenceUpdate("paused", jid).catch(() => {});
+    const cmd = getCommand(name);
+    const isGroup = jid.endsWith('@g.us');
+    const ownerCheck = makeOwnerCheck(auth);
+
+    if (!cmd) {
+      await react(sock, msg, '❓');
+      return sendReply(sock, msg, `❓ Unknown command: *${PREFIX}${name}*\nType *${PREFIX}menu* for all commands.`);
     }
+
+    const botMode = db.get('bot_mode', 'public');
+    if (botMode === 'private' && !ownerCheck(msg)) {
+      return react(sock, msg, '🔒');
+    }
+
+    if (cmd.ownerOnly && !ownerCheck(msg)) {
+      await react(sock, msg, '🚫');
+      return sendReply(sock, msg, '⛔ *Owner Only!*\n_This command is restricted to the bot owner (CyberXCode). You cannot use it._');
+    }
+    if (cmd.groupOnly && !isGroup) {
+      await react(sock, msg, '🚫');
+      return sendReply(sock, msg, '⛔ *Group only command.*');
+    }
+    if (cmd.adminOnly) {
+      if (!isGroup) {
+        await react(sock, msg, '🚫');
+        return sendReply(sock, msg, '⛔ *Group only command.*');
+      }
+      const ok = (await isGroupAdmin(sock, msg, jid)) || ownerCheck(msg);
+      if (!ok) {
+        await react(sock, msg, '🚫');
+        return sendReply(sock, msg, '⛔ *Admin only command.*');
+      }
+    }
+
+    await react(sock, msg, '👀');
+
+    const ctx = {
+      args: tokens, text: tokens.join(' '), prefix: PREFIX, command: cmd,
+      isGroup, isOwner: ownerCheck(msg), startTime, loadCommands, auth, sock, msg,
+    };
+
+    await cmd.execute(sock, msg, tokens, ctx);
+    await react(sock, msg, '✅');
+  } catch (err) {
+    console.error('[handler] ERROR:', err);
+    try {
+      await react(sock, msg, '❌');
+      await sendReply(sock, msg, `❌ *Error:* ${err.message || 'Unknown'}`);
+    } catch {}
   }
 }
+
+module.exports = { handleMessage, PREFIX: DEFAULT_PREFIX, isGroupAdmin, extractText, startTime };
