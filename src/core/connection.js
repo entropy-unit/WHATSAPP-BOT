@@ -19,6 +19,7 @@ let botStartTime = 0; // Set when connection opens
 let welcomeSent = false;
 let licenseRejected = false;
 let licenseCheckRunning = false;
+let lockAcquired = false;
 
 const AUTH_DIR    = process.env.AUTH_DIR || '.auth';
 const MAX_RETRIES = Number(process.env.RECONNECT_MAX_ATTEMPTS) || 10;
@@ -50,6 +51,7 @@ async function loadBaileys() {
 
 const LOCK = path.join(process.cwd(), '.bot.lock');
 function acquireLock() {
+  if (lockAcquired) return;
   if (fs.existsSync(LOCK)) {
     try {
       const pid = parseInt(fs.readFileSync(LOCK, 'utf8').trim(), 10);
@@ -64,6 +66,7 @@ function acquireLock() {
     } catch {}
   }
   fs.writeFileSync(LOCK, String(process.pid));
+  lockAcquired = true;
   const cleanup = () => { try { fs.unlinkSync(LOCK); } catch {} };
   process.on('exit', cleanup);
   process.on('SIGINT', () => { cleanup(); process.exit(0); });
