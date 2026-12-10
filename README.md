@@ -248,8 +248,8 @@ The command loader discovers modules inside `src/commands/`. The repository curr
 | Group | `.kick`, `.promote`, `.demote`, `.mute`, `.tagall`, `.warn` |
 | Automation | `.autoread`, `.autoreply`, `.autostatus`, `.autotype` |
 | Security | `.antidelete`, `.antilink`, `.antitag` |
-| Tools | `.calc`, `.weather`, `.qr`, `.sticker`, `.tts`, `.uuid` |
-| Fun | `.joke`, `.meme`, `.quote`, `.8ball`, `.roll` |
+| Tools | `.toolcalc` / `.tcalc`, `.weather`, `.qr`, `.sticker`, `.tts`, `.uuid` |
+| Fun | `.calc`, `.calculate`, `.math`, `.joke`, `.meme`, `.quote`, `.8ball`, `.roll` |
 | Downloader | `.song`, `.video` |
 
 The examples above are based on files present in the repository. Some commands may require permissions, API access, additional setup, or further implementation. The live `.help` / `.menu` output is the best place to check what the loader makes available.
