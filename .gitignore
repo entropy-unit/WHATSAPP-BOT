@@ -10,3 +10,5 @@ logs/*
 *.log
 .DS_Store
 .sagi-device-id
+data/
+.bot.lock
