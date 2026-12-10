@@ -58,7 +58,7 @@ function normalizePhone(input) {
 
 function isValidSerial(input) {
   const s = String(input || '').trim();
-  if (!/^[A-Za-z0-9-]{6,64}$/.test(s)) return null;
+  if (!/^[A-Za-z0-9._:-]{4,80}$/.test(s)) return null;
   return s;
 }
 
@@ -205,7 +205,11 @@ async function verifyAccess() {
         console.log(boxen(info, { padding: 1, margin: { left: 2, right: 2 }, borderStyle: 'double', borderColor: 'green', title: '🔓 LICENSE STATUS', titleAlignment: 'center' }));
         return { phone, serial, deviceId, token: data.token, owner: Boolean(data.user?.owner), plan: data.user?.plan || plan };
       } else {
-        spinner.fail(chalk.red(`✖ Access denied: ${data?.message || 'Authorization failed'}`));
+        const message = data?.message || 'Authorization failed';
+        spinner.fail(chalk.red(`✖ Access denied: ${message}`));
+        if (data && Number(data.status || 0) >= 400 && Number(data.status || 0) < 500 && Number(data.status || 0) !== 429) {
+          return shutdown(message);
+        }
       }
     } catch (err) {
       spinner.fail(chalk.red(`✖ Server error: ${err.message}`));
