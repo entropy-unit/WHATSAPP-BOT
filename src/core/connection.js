@@ -8,7 +8,7 @@ const chalk       = require('chalk');
 const readline    = require('readline');
 const fs          = require('fs');
 const path        = require('path');
-const axios       = require('axios');
+const { initializePremiumApi, validateLicenseSession } = require('../services/premium-api');
 const { handleMessage } = require('./handler');
 const db          = require('../utils/db');
 
@@ -16,13 +16,15 @@ let baileys;
 let retries = 0;
 let licenseTimer = null;
 let botStartTime = 0; // Set when connection opens
+let welcomeSent = false;
+let licenseRejected = false;
+let licenseCheckRunning = false;
 
 const AUTH_DIR    = process.env.AUTH_DIR || '.auth';
 const MAX_RETRIES = Number(process.env.RECONNECT_MAX_ATTEMPTS) || 10;
 const BASE_DELAY  = Number(process.env.RECONNECT_BASE_DELAY_MS) || 2000;
 const MAX_DELAY   = Number(process.env.RECONNECT_MAX_DELAY_MS) || 60000;
-const ALLOW_SELF  = process.env.ALLOW_SELF === 'true';
-const API_URL     = process.env.LICENSE_API_URL || 'https://sagi-whatsapp-bot.vercel.app/api/premium';
+const ALLOW_SELF  = process.env.ALLOW_SELF !== 'false';
 const LIC_INTERVAL = Number(process.env.LICENSE_CHECK_INTERVAL_MS) || 300000;
 
 // ─── Message cache for antidelete ───
@@ -69,41 +71,42 @@ function acquireLock() {
   process.on('uncaughtException', (e) => { console.error(e); cleanup(); process.exit(1); });
 }
 
-let licenseFailCount = 0;
-function startLicenseWatch(sock, auth) {
-  if (!auth.phone || !auth.serial) return;
-  console.log(chalk.gray(`[license] watcher every ${Math.round(LIC_INTERVAL/1000)}s`));
-  
+function stopForInvalidLicense(sock, message) {
+  if (licenseRejected) return;
+  licenseRejected = true;
+  if (licenseTimer) { clearInterval(licenseTimer); licenseTimer = null; }
+  console.log(chalk.red('\\n  ⛔ Main license rejected: ' + message));
+  try {
+    const selfJid = sock.user?.id;
+    if (selfJid) sock.sendMessage(selfJid, { text: '⛔ *SAGA-SAGI BOT STOPPED*\\nYour main license is invalid, expired, or revoked. Your saved .auth session has been kept.' });
+  } catch {}
+  try { sock.end(new Error('Main license rejected')); } catch {}
+  setTimeout(() => process.exit(1), 1500);
+}
+
+function startLicenseWatch(sock) {
+  if (licenseTimer) clearInterval(licenseTimer);
+  console.log(chalk.gray('[license] Main License revalidation every ' + Math.round(LIC_INTERVAL / 1000) + 's'));
+
   licenseTimer = setInterval(async () => {
+    if (licenseCheckRunning || licenseRejected) return;
+    licenseCheckRunning = true;
     try {
-      const { data } = await axios.get(`${API_URL}`, {
-        params: { action: 'status', phone: auth.phone, serial: auth.serial },
-        timeout: 15000,
-        validateStatus: () => true,
-      });
-      
-      if (!data || !data.success || !data.active) {
-        licenseFailCount++;
-        console.log(chalk.red(`\n  ⛔ License check failed (${licenseFailCount}/10): ${data?.message || 'Revoked'}`));
-        
-        if (licenseFailCount >= 10) {
-          console.log(chalk.red('\n  ❌ Max license failures reached. Shutting down.'));
-          try { await sock.sendMessage(sock.user.id, { text: '⛔ *BOT CLOSED*\nLicense revoked or server down.' }); } catch {}
-          setTimeout(() => process.exit(1), 3000);
-        } else {
-          console.log(chalk.yellow('  🔄 Reconnecting to re-verify...'));
-          try { sock.end(undefined); } catch {}
-        }
+      await validateLicenseSession();
+      console.log(chalk.green('[license] Main License valid; launcher token refreshed.'));
+    } catch (error) {
+      const status = Number(error.status || 0);
+      if (status === 400 || status === 401 || status === 403) {
+        stopForInvalidLicense(sock, error.message);
       } else {
-        if (licenseFailCount > 0) console.log(chalk.green('  ✅ License re-verified.'));
-        licenseFailCount = 0; // Reset on success
+        // Temporary network/provider failures must not force a WhatsApp logout.
+        console.log(chalk.yellow('[license] Temporary validation failure; will retry: ' + error.message));
       }
-    } catch (e) {
-      console.log(chalk.yellow('[license] Network error check:', e.message));
+    } finally {
+      licenseCheckRunning = false;
     }
   }, LIC_INTERVAL);
 }
-
 function askPhone() {
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -129,6 +132,7 @@ function getTimestampMs(msg) {
 }
 
 async function startConnection(method = 'qr', auth = {}) {
+  initializePremiumApi(auth);
   acquireLock();
   ensureAuthDir();
 
@@ -199,13 +203,27 @@ async function startConnection(method = 'qr', auth = {}) {
       console.log(chalk.greenBright.bold('\n  ✅ WhatsApp connected!'));
       console.log(chalk.gray(`     Bot JID: ${sock.user?.id || 'unknown'}`));
       console.log(chalk.gray(`     botStartTime set to: ${new Date(botStartTime).toISOString()}\n`));
-      startLicenseWatch(sock, auth);
+      startLicenseWatch(sock);
+      if (!welcomeSent) {
+        welcomeSent = true;
+        const selfJid = sock.user?.id;
+        if (selfJid) {
+          try {
+            await sock.sendMessage(selfJid, {
+              text: '🌸 *Johar! SAGA-SAGI is online.*\\nYour licensed WhatsApp assistant is connected.\\n\\nType *.help* or *.menu* to explore commands.\\n\\n💜 Powered by cyberXCode · @cyberix.code'
+            });
+          } catch (error) {
+            console.log(chalk.yellow('[welcome] Could not send self-chat welcome: ' + error.message));
+          }
+        }
+      }
     }
 
     if (connection === 'close') {
       const code = new Boom(lastDisconnect?.error)?.output?.statusCode;
       console.log(chalk.red(`\n  ✖ Closed. Code: ${code}`));
       if (licenseTimer) { clearInterval(licenseTimer); licenseTimer = null; }
+      if (licenseRejected) return;
 
       if (code === 515) {
         console.log(chalk.yellow('\n  🔄 515: Restart requested — reconnecting...'));
@@ -213,7 +231,7 @@ async function startConnection(method = 'qr', auth = {}) {
         return;
       }
       if (code === DisconnectReason.loggedOut) {
-        console.log(chalk.red('  ❌ Logged out. Delete .auth/ and restart.'));
+        console.log(chalk.red('  ❌ WhatsApp logged out. The saved .auth folder was kept; re-linking may be required.'));
         process.exit(1);
       }
       if (retries >= MAX_RETRIES) {
