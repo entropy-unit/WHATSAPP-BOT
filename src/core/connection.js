@@ -206,6 +206,16 @@ async function startConnection(method = 'qr', auth = {}) {
       console.log(chalk.greenBright.bold('\n  ✅ WhatsApp connected!'));
       console.log(chalk.gray(`     Bot JID: ${sock.user?.id || 'unknown'}`));
       console.log(chalk.gray(`     botStartTime set to: ${new Date(botStartTime).toISOString()}\n`));
+      try {
+        await validateLicenseSession();
+      } catch (error) {
+        const status = Number(error.status || 0);
+        if (status === 400 || status === 401 || status === 403) {
+          stopForInvalidLicense(sock, error.message);
+          return;
+        }
+        console.log(chalk.yellow('[license] Initial live recheck unavailable; periodic retry remains active: ' + error.message));
+      }
       startLicenseWatch(sock);
       if (!welcomeSent) {
         welcomeSent = true;
